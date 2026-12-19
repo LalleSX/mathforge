@@ -1,0 +1,346 @@
+@import 'tailwindcss';
+@import 'katex/dist/katex.min.css';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/literata';
+@import '@fontsource-variable/geist-mono';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/*
+ * Tokens. One mathematical object keeps one colour everywhere: in prose (KaTeX
+ * \htmlClass), on sliders, in readouts and in plots.
+ *   fn      the function f            deriv   the derivative f'
+ *   tangent tangent line / brand      secant  secant, difference quotient
+ *   delta   h, Δx, Δy                  bad/warn/good feedback
+ */
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --mf-bg: #000000;
+  --mf-panel: #0b1019;
+  --mf-raised: #141d2a;
+  --mf-sunken: #060a11;
+  --mf-line: #202a39;
+  --mf-line-strong: #364255;
+  --mf-ink: #f0f3f8;
+  --mf-ink-muted: #adb7c7;
+  --mf-ink-faint: #919eb1;
+  --mf-fn: #f0f3f8;
+  --mf-tangent: #34e5bd;
+  --mf-deriv: #ffb547;
+  --mf-secant: #c58cff;
+  --mf-delta: #5cc8ff;
+  --mf-good: var(--mf-tangent);
+  --mf-warn: #ffb547;
+  --mf-bad: #ff7a6b;
+  --mf-grid-minor: #0e1621;
+  --mf-grid-major: #1c2a3e;
+  --mf-axis: #53647b;
+  --mf-accent-ink: #00140f;
+  --mf-focus: var(--mf-tangent);
+  /* Extra series in Explore, chosen away from the semantic hues above. */
+  --mf-series-2: #8fa8ff;
+  --mf-series-3: #ff9ec4;
+  --mf-series-4: #b5e27f;
+  --mf-series-5: #f2d36b;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --mf-bg: #f8fafc;
+  --mf-panel: #ffffff;
+  --mf-raised: #eef1f6;
+  --mf-sunken: #f3f6f9;
+  --mf-line: #d5dbe5;
+  --mf-line-strong: #b4bfcf;
+  --mf-ink: #10151f;
+  --mf-ink-muted: #46506a;
+  --mf-ink-faint: #5d6780;
+  --mf-fn: #10151f;
+  --mf-tangent: #00735f;
+  --mf-deriv: #9a5b00;
+  --mf-secant: #7339b8;
+  --mf-delta: #0a659b;
+  --mf-good: var(--mf-tangent);
+  --mf-warn: #8f5400;
+  --mf-bad: #c0352a;
+  --mf-grid-minor: #eef2f8;
+  --mf-grid-major: #dbe3ef;
+  --mf-axis: #8794ab;
+  --mf-accent-ink: #ffffff;
+  --mf-focus: var(--mf-tangent);
+  --mf-series-2: #3355cc;
+  --mf-series-3: #b8326a;
+  --mf-series-4: #4c7a12;
+  --mf-series-5: #8a6a00;
+}
+
+@theme inline {
+  --color-bg: var(--mf-bg);
+  --color-panel: var(--mf-panel);
+  --color-raised: var(--mf-raised);
+  --color-sunken: var(--mf-sunken);
+  --color-line: var(--mf-line);
+  --color-line-strong: var(--mf-line-strong);
+  --color-ink: var(--mf-ink);
+  --color-ink-muted: var(--mf-ink-muted);
+  --color-ink-faint: var(--mf-ink-faint);
+  --color-fn: var(--mf-fn);
+  --color-tangent: var(--mf-tangent);
+  --color-deriv: var(--mf-deriv);
+  --color-secant: var(--mf-secant);
+  --color-delta: var(--mf-delta);
+  --color-good: var(--mf-good);
+  --color-warn: var(--mf-warn);
+  --color-bad: var(--mf-bad);
+  --color-accent-ink: var(--mf-accent-ink);
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Literata Variable', Georgia, serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+}
+
+/* Keep the user's browser font preference, with a boost for large displays. */
+html {
+  font-size: 100%;
+  background: var(--mf-bg);
+  color: var(--mf-ink);
+  font-family: var(--font-sans);
+  font-feature-settings: 'tnum' 1;
+  -webkit-font-smoothing: antialiased;
+}
+@media (min-width: 1800px) {
+  html {
+    font-size: 106.25%;
+  }
+}
+@media (min-width: 2400px) {
+  html {
+    font-size: 112.5%;
+  }
+}
+@media (min-width: 3200px) {
+  html {
+    font-size: 131.25%;
+  }
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+}
+
+@layer base {
+  button:enabled, summary, input[type='range'], input[type='checkbox'] {
+    cursor: pointer;
+  }
+  :where(h1, h2, h3) {
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+}
+
+@layer components {
+  .page {
+    max-inline-size: 82rem;
+    margin-inline: auto;
+    padding: 2rem clamp(1.25rem, 3.5vw, 3.5rem) 3rem;
+  }
+  .page-title {
+    font-size: clamp(1.6rem, 1.15rem + 1vw, 2.125rem);
+    line-height: 1.2;
+    font-weight: 600;
+    letter-spacing: -0.035em;
+  }
+  .section-title {
+    font-weight: 600;
+    font-size: 1.125rem;
+    letter-spacing: -0.02em;
+    line-height: 1.4;
+  }
+  .sidebar-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding-inline: 0.75rem;
+    min-block-size: 2.625rem;
+    flex-shrink: 0;
+    border-radius: 0.5rem;
+    font-size: 0.9rem;
+    color: var(--mf-ink-muted);
+  }
+  .sidebar-item > svg {
+    flex-shrink: 0;
+  }
+  .sidebar-item:hover {
+    background: var(--mf-raised);
+    color: var(--mf-ink);
+  }
+  .sidebar-item[aria-current] {
+    background: color-mix(in srgb, var(--mf-tangent) 10%, transparent);
+    color: var(--mf-tangent);
+    font-weight: 550;
+  }
+  [data-collapsed='true'] .sidebar-item {
+    justify-content: center;
+  }
+}
+
+@media (width < 48rem) {
+  html {
+    scroll-padding-block: 3.75rem calc(4.5rem + env(safe-area-inset-bottom));
+  }
+  #main {
+    padding-block-end: calc(4rem + env(safe-area-inset-bottom));
+  }
+  .mobile-tabs {
+    padding-block-end: env(safe-area-inset-bottom);
+    & a[aria-current] {
+      color: var(--mf-tangent);
+      font-weight: 550;
+    }
+  }
+  .page {
+    padding-block: 1.375rem 2rem;
+  }
+}
+@media (width < 23rem) {
+  .mobile-tabs a {
+    font-size: 0.6rem;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--mf-focus);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--mf-tangent) 30%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Long-form mathematical prose. */
+.prose-math {
+  font-family: var(--font-serif);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  max-width: 68ch;
+  font-feature-settings: 'tnum' 0, 'onum' 1;
+}
+.prose-math strong {
+  font-weight: 620;
+}
+
+/* KaTeX sizing: a touch larger than the serif so Computer Modern matches its x-height. */
+.katex {
+  font-size: 1.08em;
+}
+.katex-display {
+  margin: 0.6em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.15em 0;
+}
+/* KaTeX groups inseparable expressions into inline boxes. Let the browser
+ * break a long derivation at its operators, keeping a single MathML tree. */
+.katex-display > .katex {
+  min-inline-size: min-content;
+  white-space: normal;
+}
+.katex-display > .katex > .katex-html {
+  text-wrap: balance;
+  line-height: 1.6;
+}
+
+/* Semantic colours available to content through \htmlClass{c-…}{…}. */
+.c-fn {
+  color: var(--mf-fn);
+}
+.c-deriv {
+  color: var(--mf-deriv);
+}
+.c-tangent {
+  color: var(--mf-tangent);
+}
+.c-secant {
+  color: var(--mf-secant);
+}
+.c-delta {
+  color: var(--mf-delta);
+}
+
+/* MathLive input */
+math-field {
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.5rem;
+  font-size: 1.35rem;
+  border-radius: 6px;
+  border: 1px solid var(--mf-line-strong);
+  background: var(--mf-sunken);
+  color: var(--mf-ink);
+  --caret-color: var(--mf-tangent);
+  --selection-background-color: color-mix(in oklab, var(--mf-tangent) 28%, transparent);
+  --contains-highlight-background-color: color-mix(in oklab, var(--mf-tangent) 10%, transparent);
+  --placeholder-color: var(--mf-ink-faint);
+  --primary: var(--mf-tangent);
+  --text-font-family: var(--font-sans);
+}
+math-field:focus-within {
+  outline: 2px solid var(--mf-focus);
+  outline-offset: 1px;
+}
+math-field[aria-invalid='true'] {
+  border-color: var(--mf-bad);
+}
+math-field[read-only] {
+  background-color: var(--mf-panel);
+}
+math-field::part(menu-toggle) {
+  display: none;
+}
+
+/* Range inputs coloured by the quantity they control. */
+input[type='range'] {
+  accent-color: var(--slider-color, var(--mf-tangent));
+}
+
+@media print {
+  :root,
+  body {
+    color-scheme: light;
+    --mf-ink: #000;
+    --mf-ink-muted: #222;
+    --mf-ink-faint: #333;
+    --mf-fn: #000;
+    --mf-line: #bbb;
+    --mf-raised: #fff;
+    --mf-panel: #fff;
+    --mf-bg: #fff;
+    --mf-deriv: #794600;
+    --mf-delta: #075784;
+    --mf-secant: #623892;
+    --mf-tangent: #00614e;
+    background: #fff !important;
+    color: #000 !important;
+  }
+  [data-print-hide] {
+    display: none !important;
+  }
+  .print-break-avoid {
+    break-inside: avoid;
+  }
+}

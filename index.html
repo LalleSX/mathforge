@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="da" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" sizes="any" href="./icon.svg?v=2" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="description" content="MathForge: interaktiv matematik til analyse og modellering." />
+    <title>MathForge</title>
+    <script>
+      // Apply the stored theme before first paint to avoid a flash.
+      try {
+        const s = JSON.parse(localStorage.getItem('mathforge-ui') || '{}');
+        const t = s.state && s.state.theme;
+        const theme = t === 'light' || t === 'dark' ? t : matchMedia('(prefers-color-scheme: light)').matches && t === 'system' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = theme;
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>MathForge kræver JavaScript.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
