@@ -1,64 +1,73 @@
-<img src="public/icon.svg" width="64" height="64" alt="">
+![MathForge — Interactive calculus in Danish](docs/images/mathforge.svg)
 
-# MathForge
+<p align="center">
+  <a href="#run-locally">Run locally</a> ·
+  <a href="docs/curriculum.md">Curriculum</a> ·
+  <a href="docs/mathematics-engine.md">Math engine</a> ·
+  <a href="ROADMAP.md">Roadmap</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
 
-An interactive mathematics learning platform for **Matematisk Analyse og Modellering** (MAM). It combines an interactive textbook, exercises generated from a seed with symbolic answer checking, a function lab, a formula atlas and local progress tracking.
+**Where does the tangent go flat?** Open **Udforsk** and drag the mint point along the sine wave. Watch the amber dot on the derivative curve. Each time the tangent levels out, the dot crosses the x-axis.
 
-MathForge is a static web app. There is no backend and no account: all progress stays in the browser's IndexedDB and can be exported as JSON.
+![MathForge’s function lab in dark mode. A mint tangent touches the sine curve at x = 1, and an amber dot marks its slope on the dashed derivative curve.](docs/images/function-lab.png)
 
-The content is in Danish. Code and documentation are in English.
+MathForge teaches differential calculus through interactive graphs, short exercises and worked solutions. The app and lessons are in **Danish**. Everything runs in your browser, with no account or backend.
 
-## Status
+## From a graph to a worked answer
 
-The first milestone is a vertical slice through **differential calculus**, a foundation topic the course builds on for Taylor polynomials and differential equations. See [ROADMAP.md](ROADMAP.md).
+<p align="center">
+  <img src="docs/images/dashboard.png" width="32%" alt="The dashboard pairs the first lesson with a draggable tangent on the graph of x squared.">
+  <img src="docs/images/calculator.png" width="32%" alt="The derivative calculator applies the product rule to x squared times sin(x).">
+  <img src="docs/images/practice.png" width="32%" alt="Practice accepts the exact fraction 15/2 for a difference quotient.">
+</p>
 
-| Module | State |
-| --- | --- |
-| Oversigt (Dashboard) | Next lesson or review, an interactive tangent, and the last seven days of activity. |
-| Lær (Learn) | Two interactive lessons: *Differentialkvotient og tangent* and *Regneregler for differentiation*. |
-| Øv (Practice) | Four seeded generators with up to five levels, adaptive difficulty, hints, step checking and worked solutions. |
-| Udforsk (Explore) | Function lab: up to five functions with parameters, tangent, secant and symbolic f′. |
-| Formler (Formula Atlas) | 14 searchable, printable formulas with bookmarks. The derivative calculator at `#/formulas/calculator` explains each rule and links to practice. |
-| Fremskridt (Progress) | Mastery per skill, spaced repetition, knowledge map, 30 days of study time, JSON export and reset. |
-| Prøve (Exam) | Not started. It is planned and is not shown in the app. |
+- **Lær · Learn** — Predict what happens as two points on a curve move closer together. Then try it on the graph and see the secant approach the tangent.
+- **Formler · Formulas** — Search 14 formulas or enter a function. The calculator explains each differentiation rule and links to exercises that use it.
+- **Øv · Practice** — Find derivatives, evaluate them at a point, write tangent equations and calculate difference quotients. Check intermediate steps, ask for a hint or share the URL to give someone the same problem.
+- **Fremskridt · Progress** — See which skills are due for review. Your study history stays in this browser and you can export it as JSON.
 
-## Getting started
+### How does MathForge check your work?
 
-You need Node 24.12 or newer and pnpm, which Corepack provides.
+Suppose the expected derivative is `2(x + 1)` and you enter `2x + 2`. MathForge can prove the difference is zero. When it can only check sample points, it labels the result as numerical. To mark an expression wrong, it needs a point where the two answers disagree.
+
+[Read how the checker works and where it has limits →](docs/mathematics-engine.md)
+
+## Run locally
+
+Use Node.js 24.12 or newer and pnpm.
 
 ```sh
+git clone https://github.com/LalleSX/mathforge.git
+cd mathforge
 corepack enable pnpm
 pnpm install
-pnpm dev          # http://localhost:5173
+pnpm dev
 ```
 
-| Script | What it does |
+Open [localhost:5173](http://localhost:5173/) and choose **Udforsk** to try the graph above. Press <kbd>?</kbd> for keyboard shortcuts.
+
+<details>
+<summary><strong>Development, testing and deployment</strong></summary>
+
+| Command | Purpose |
 | --- | --- |
-| `pnpm dev` | Vite dev server with HMR. |
-| `pnpm build` | Typecheck, then build the static site into `dist/`. |
-| `pnpm preview` | Serve `dist/` locally. |
-| `pnpm typecheck` | `tsc --noEmit`. |
-| `pnpm lint` | ESLint, with zero warnings allowed. |
-| `pnpm test` | Vitest unit tests (engine, generators, content integrity). Uses at most 2 workers. |
-| `pnpm test:e2e` | Playwright end-to-end tests. Uses 1 worker and reuses a running `pnpm dev`. |
+| `pnpm typecheck` | Check TypeScript without writing build files. |
+| `pnpm lint` | Run ESLint with zero warnings allowed. |
+| `pnpm test src/engine/validation/answer.test.ts` | Run the answer checker tests. |
+| `pnpm test` | Run the unit tests with up to two workers. |
+| `pnpm test:e2e` | Run browser tests with one worker. |
+| `pnpm build` | Typecheck and build the static site in `dist/`. |
+| `pnpm preview` | Serve the production build locally. |
 
-For a single test file, run `pnpm test src/engine/validation/answer.test.ts`.
+For browser tests, run `pnpm exec playwright install chromium` once or set `PW_CHROMIUM_PATH` to an existing Chromium executable. Playwright reuses a running development server. Set `E2E_BASE_URL` if it uses a different address.
 
-The end-to-end tests need a Chromium. Either run `pnpm exec playwright install chromium` once, or point `PW_CHROMIUM_PATH` at an existing build. `E2E_BASE_URL` selects the dev server, which defaults to `http://localhost:5173/`.
+Deploy the contents of `dist/` to a static host. Relative assets and hash routing support subdirectories without server rewrites.
 
-## Deployment
+</details>
 
-`pnpm build` writes a fully static site with relative asset paths and hash routing. Serve `dist/` from any static host, including from a sub-path such as GitHub Pages. No server configuration is needed.
+## Contributing
 
-## Documentation
+The [architecture guide](ARCHITECTURE.md) maps out the React app, TypeScript math engine and browser storage. The [authoring guide](docs/content-authoring.md) explains how to write lessons, formulas and exercise generators.
 
-- [ARCHITECTURE.md](ARCHITECTURE.md): structure, data flow, performance decisions.
-- [docs/mathematics-engine.md](docs/mathematics-engine.md): expressions, normal forms, the equivalence policy and its limits.
-- [docs/content-authoring.md](docs/content-authoring.md): writing lessons, formulas and exercise generators.
-- [docs/curriculum.md](docs/curriculum.md): the curriculum and how it maps to chapters.
-- [ROADMAP.md](ROADMAP.md): milestones with acceptance criteria.
-- [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md): working conventions for people and coding agents.
-
-## Copyright
-
-Course material from other sources (slides, notes, exam sets, PDFs) is copyrighted. It must never be committed or bundled. All lessons and exercises here are original.
+Read the [contributing guide](CONTRIBUTING.md) before opening a pull request. Write original explanations and exercises. Keep third-party course materials, slides, exam papers and PDFs out of the repository. Coding agents should also read [AGENTS.md](AGENTS.md).
