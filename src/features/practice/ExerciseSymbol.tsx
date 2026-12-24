@@ -1,13 +1,53 @@
 import { Tex } from '@/components/Tex.tsx';
 
 const symbols: Record<string, [string, string]> = {
+  'algebra-reduce': ['(a+b)^2', 'text-fn'],
+  'equation-solving': ['ax^2+bx=c', 'text-tangent'],
+  'linear-system': ['ax+by=c', 'text-secant'],
+  inequality: ['|x-a|<r', 'text-delta'],
+  'function-domain': ['\\operatorname{Dm}(f)', 'text-delta'],
+  'line-through-points': ['ax+b', 'text-tangent'],
+  'parabola-vertex': ['(x_T,\\,y_T)', 'text-fn'],
+  'graph-transformation': ['f(x-c)+d', 'text-secant'],
+  'composite-function': ['f(g(x))', 'text-fn'],
+  'inverse-function': ['f^{-1}(x)', 'text-tangent'],
+  'exponential-growth': ['b\\cdot a^x', 'text-fn'],
+  'logarithm-rules': ['\\ln(ab)', 'text-tangent'],
+  'exponential-equation': ['\\mathrm{e}^{kx}=b', 'text-secant'],
+  'angle-conversion': ['180°=\\pi', 'text-delta'],
+  'trig-values': ['\\sin\\tfrac{\\pi}{6}', 'text-fn'],
+  'trig-equation': ['\\cos x=c', 'text-secant'],
+  'harmonic-oscillation': ['A\\sin(\\omega t)', 'text-tangent'],
+  'limit-at-point': ['\\lim_{x\\to x_0}', 'text-fn'],
+  'limit-at-infinity': ['x\\to\\infty', 'text-tangent'],
+  'one-sided-limit': ['x\\to a^{\\pm}', 'text-secant'],
+  'continuity-parameter': ['f(x)\\to f(a)', 'text-delta'],
   derivative: ["f'(x)", 'text-deriv'],
   'derivative-value': ["f'(x_0)", 'text-deriv'],
   'tangent-line': ['y=ax+b', 'text-tangent'],
   'difference-quotient': ['\\Delta y/\\Delta x', 'text-secant'],
+  antiderivative: ['F(x)+C', 'text-fn'],
+  'antiderivative-point': ['F(x_0)=y_0', 'text-tangent'],
+  'definite-integral': ['\\int_a^b f\\,\\mathrm{d}x', 'text-secant'],
+  'area-between-graphs': ['\\int_a^b |f-g|', 'text-delta'],
+  'complex-arithmetic': ['a+b\\mathrm{i}', 'text-fn'],
+  'complex-polar': ['r\\,\\mathrm{e}^{\\mathrm{i}\\theta}', 'text-tangent'],
+  'complex-equations': ['z^n=w', 'text-secant'],
+  'polynomial-division': ['P/D', 'text-fn'],
+  'polynomial-factor': ['(x-r)\\,Q', 'text-tangent'],
+  'polynomial-roots': ['P(z)=0', 'text-secant'],
+  'taylor-polynomial': ['T_n(x)', 'text-tangent'],
+  'taylor-estimate': ['f\\approx T_n', 'text-delta'],
+  'ode-first-order': ["y'+py=q", 'text-deriv'],
+  'ode-second-order': ["y''+by'+cy", 'text-deriv'],
+  'answer-kind': ['{=}\\;\\text{?}\\;{\\approx}', 'text-delta'],
+  'newton-method': ['x_{n+1}', 'text-tangent'],
+  'euler-method': ['y_n+hf', 'text-secant'],
+  'first-order-model': ["T'=-k\\,\\Delta T", 'text-deriv'],
+  'oscillator-model': ["my''+ky", 'text-fn'],
 };
 
 export function ExerciseSymbol({ generator }: { generator: string }) {
   const [latex, tone] = symbols[generator] ?? ['f(x)', 'text-fn'];
-  return <span aria-hidden="true" className={`block w-20 shrink-0 text-center whitespace-nowrap ${tone}`}><Tex latex={latex} /></span>;
+  return <span aria-hidden="true" className={`block w-24 shrink-0 text-center whitespace-nowrap ${tone}`}><Tex latex={latex} /></span>;
 }

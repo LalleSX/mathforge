@@ -7,6 +7,8 @@ export interface LessonInfo {
   /** Skills the lesson's objectives teach. */
   readonly skills: readonly string[];
   readonly sectionCount: number;
+  /** Review material: started only when the learner chooses to, or when the main path is done. */
+  readonly review?: boolean;
 }
 
 export interface LessonState {
@@ -50,7 +52,8 @@ export function recommend(
   }
 
   const done = (id: string): boolean => progress.get(id)?.completed === true;
-  const next = lessons.find((l) => !done(l.id) && l.id !== inProgress?.id && l.prerequisites.every(done));
+  const open = lessons.filter((l) => !done(l.id) && l.id !== inProgress?.id && l.prerequisites.every(done));
+  const next = open.find((l) => !l.review) ?? open[0];
   if (next) out.push({ kind: 'start-lesson', lessonId: next.id });
 
   const weak = mastery.filter((m) => m.attempts >= 2 && m.score < 0.6 && !isDue(m, now)).sort((a, b) => a.score - b.score)[0];

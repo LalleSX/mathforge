@@ -130,6 +130,12 @@ body {
 }
 
 @layer base {
+  /* In a layer, so an element that receives focus only as a scroll target can opt out. */
+  :focus-visible {
+    outline: 2px solid var(--mf-focus);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
   button:enabled, summary, input[type='range'], input[type='checkbox'] {
     cursor: pointer;
   }
@@ -209,12 +215,6 @@ body {
   }
 }
 
-:focus-visible {
-  outline: 2px solid var(--mf-focus);
-  outline-offset: 2px;
-  border-radius: 3px;
-}
-
 ::selection {
   background: color-mix(in oklab, var(--mf-tangent) 30%, transparent);
 }
@@ -249,7 +249,10 @@ body {
   margin: 0.6em 0;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 0.15em 0;
+}
+/* The boxes are as tall as their contents, so rows of tall fractions would touch. */
+.katex-display .katex-base {
+  margin-block: 0.3em;
 }
 /* KaTeX groups inseparable expressions into inline boxes. Let the browser
  * break a long derivation at its operators, keeping a single MathML tree. */
@@ -257,9 +260,23 @@ body {
   min-inline-size: min-content;
   white-space: normal;
 }
+.katex-display:has(> .math-part),
+.math-part,
 .katex-display > .katex > .katex-html {
   text-wrap: balance;
   line-height: 1.6;
+}
+/* A formula in several parts (see lib/formulaParts.ts) breaks between them first. */
+.math-part {
+  display: inline-block;
+  max-width: 100%;
+}
+
+/* An entry in a long list of formulas. The browser lays it out when it comes near the
+ * window; until then it takes up about the height of a typical entry. */
+.skip-offscreen {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 17rem;
 }
 
 /* Semantic colours available to content through \htmlClass{c-…}{…}. */
@@ -312,6 +329,33 @@ math-field[read-only] {
 math-field::part(menu-toggle) {
   display: none;
 }
+math-field::part(virtual-keyboard-toggle) {
+  color: var(--mf-ink-muted);
+}
+math-field::part(virtual-keyboard-toggle):hover {
+  background: var(--mf-raised);
+  color: var(--mf-ink);
+}
+/* The on-screen keyboard is rendered outside the field, with its own variables. */
+body {
+  --keyboard-zindex: 60;
+  --keyboard-accent-color: var(--mf-tangent);
+  --keyboard-background: var(--mf-panel);
+  --keyboard-border: var(--mf-line);
+  --keyboard-toolbar-text: var(--mf-ink-muted);
+  --keyboard-toolbar-text-active: var(--mf-tangent);
+  --keycap-background: var(--mf-raised);
+  --keycap-background-hover: var(--mf-line);
+  --keycap-border: var(--mf-line);
+  --keycap-border-bottom: var(--mf-line-strong);
+  --keycap-text: var(--mf-ink);
+  --keycap-shift-text: var(--mf-ink-muted);
+  --keycap-secondary-background: var(--mf-line);
+  --keycap-secondary-background-hover: var(--mf-line-strong);
+  --keycap-secondary-text: var(--mf-ink);
+  --keycap-secondary-border: var(--mf-line);
+  --keycap-secondary-border-bottom: var(--mf-line-strong);
+}
 
 /* Range inputs coloured by the quantity they control. */
 input[type='range'] {
@@ -342,5 +386,8 @@ input[type='range'] {
   }
   .print-break-avoid {
     break-inside: avoid;
+  }
+  .skip-offscreen {
+    content-visibility: visible;
   }
 }

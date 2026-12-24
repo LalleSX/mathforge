@@ -7,8 +7,7 @@ interface TexProps {
   readonly className?: string;
 }
 
-/** KaTeX-rendered mathematics. Re-renders only when the LaTeX changes. */
-export const Tex = memo(function Tex({ latex, display = false, className }: TexProps) {
-  const Tag = display ? 'div' : 'span';
-  return <Tag className={className} dangerouslySetInnerHTML={{ __html: renderLatex(latex, display) }} />;
+/** KaTeX-rendered mathematics. Re-renders only when the LaTeX changes. Display math is a block, but still a span, since it may stand in a paragraph. */
+export const Tex = memo(function Tex({ latex, display = false, className = '' }: TexProps) {
+  return <span className={display ? `block ${className}` : className} dangerouslySetInnerHTML={{ __html: renderLatex(latex, display) }} />;
 });

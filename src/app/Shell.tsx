@@ -8,14 +8,26 @@ import { ui } from './i18n.ts';
 import { ShortcutsDialog } from './ShortcutsDialog.tsx';
 import { useUi } from './store.ts';
 
-const NAV: ReadonlyArray<{ id: Section; href: string; label: string; icon: IconName; key: string }> = [
+interface NavItem {
+  readonly id: Section;
+  readonly href: string;
+  readonly label: string;
+  readonly icon: IconName;
+  readonly key: string;
+  /** On a narrow screen this page is reached through another one, which is marked instead. */
+  readonly under?: Section;
+}
+
+const NAV: readonly NavItem[] = [
   { id: 'dashboard', href: '#/', label: ui.nav.dashboard, icon: 'dashboard', key: 'o' },
   { id: 'learn', href: '#/learn', label: ui.nav.learn, icon: 'learn', key: 'l' },
   { id: 'practice', href: '#/practice', label: ui.nav.practice, icon: 'practice', key: 'ø' },
+  { id: 'exam', href: '#/exam', label: ui.nav.exam, icon: 'exam', key: 'e', under: 'practice' },
   { id: 'explore', href: '#/explore', label: ui.nav.explore, icon: 'explore', key: 'u' },
   { id: 'formulas', href: '#/formulas', label: ui.nav.formulas, icon: 'formulas', key: 'f' },
   { id: 'progress', href: '#/progress', label: ui.nav.progress, icon: 'progress', key: 'p' },
 ];
+const TABS = NAV.filter((item) => !item.under);
 
 function Brand({ collapsed }: { collapsed: boolean }) {
   return (
@@ -51,6 +63,7 @@ export function Shell({ section, children }: { section: Section; children: React
   const toggle = useUi((s) => s.toggleSidebar);
   const openPalette = useUi((s) => s.setPaletteOpen);
   const openShortcuts = useUi((s) => s.setShortcutsOpen);
+  const tab = NAV.find((item) => item.id === section)?.under ?? section;
 
   return (
     <div className="min-h-dvh md:flex">
@@ -146,14 +159,14 @@ export function Shell({ section, children }: { section: Section; children: React
       </main>
 
       <nav data-print-hide aria-label={ui.nav.main} className="mobile-tabs fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-line bg-panel md:hidden">
-        {NAV.map((item) => (
+        {TABS.map((item) => (
           <a
             key={item.id}
             href={item.href}
-            aria-current={item.id === section ? 'page' : undefined}
+            aria-current={item.id === tab ? (tab === section ? 'page' : 'true') : undefined}
             className="relative flex min-h-15 flex-col items-center justify-center gap-1 text-[0.68rem] text-ink-muted aria-current:font-medium aria-current:text-tangent"
           >
-            {item.id === section && <span aria-hidden="true" className="absolute -top-px h-0.5 w-7 rounded-full bg-tangent" />}
+            {item.id === tab && <span aria-hidden="true" className="absolute -top-px h-0.5 w-7 rounded-full bg-tangent" />}
             <Icon name={item.icon} size={20} />
             {item.label}
           </a>

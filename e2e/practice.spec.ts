@@ -24,7 +24,7 @@ test('retries clear old feedback, a decimal is distinguished from an exact fract
   await replaceMath(page, field, '7,5');
   await expect(feedback).toBeEmpty();
   await page.keyboard.press('Enter');
-  await expect(feedback).toContainText('Korrekt afrundet, men ikke eksakt');
+  await expect(feedback).toContainText('Rigtig værdi, men skriv den uden decimaltal');
   await page.getByRole('button', { name: /^Hint/ }).click();
   await replaceMath(page, field, '15/2');
   await page.keyboard.press('Enter');
@@ -73,6 +73,27 @@ test('step mode lets a learner repair a wrong first line even with a correct fin
   await expect(feedback).toBeEmpty();
   await page.getByRole('button', { name: 'Tjek svar' }).click();
   await expect(feedback.getByText('Korrekt', { exact: true })).toBeVisible();
+});
+
+test('a choice is answered from the keyboard, and a wrong option explains the misconception', async ({ page }) => {
+  // The time can be written exactly with a logarithm, but the kitchen timer needs a number.
+  await page.goto('#/practice/answer-kind?d=1&seed=6&mode=fixed');
+  const options = page.getByRole('group', { name: 'Slags svar' }).getByRole('radio');
+  const feedback = page.getByRole('status', { name: 'Svarfeedback' });
+  await expect(options).toHaveCount(3);
+  await page.getByRole('button', { name: 'Tjek svar' }).click();
+  await expect(feedback).toContainText('Vælg et svar først');
+  await options.first().focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Enter');
+  await expect(feedback).toContainText('Ikke korrekt');
+  await expect(feedback).toContainText('Regn eksakt, og rund af til sidst');
+  await page.keyboard.press('ArrowDown');
+  await expect(options.nth(1)).toBeChecked();
+  await expect(feedback).toBeEmpty();
+  await page.keyboard.press('Enter');
+  await expect(feedback.getByText('Korrekt', { exact: true })).toBeVisible();
+  await expect(options.first()).toBeDisabled();
 });
 
 test('skill links keep the chosen rule for the next exercise and a revealed answer cannot be graded', async ({ page }) => {

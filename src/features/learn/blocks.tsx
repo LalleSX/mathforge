@@ -1,8 +1,10 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
+import { ErrorBoundary } from '@/components/ErrorBoundary.tsx';
 import { Icon } from '@/components/Icon.tsx';
 import { RichText } from '@/components/RichText.tsx';
 import { Tex } from '@/components/Tex.tsx';
-import { chapterById, formulaById, generatorById, lessonById } from '@/content/index.ts';
+import { generatorById } from '@/content/exercises/index.ts';
+import { chapterById, formulaById, lessonById } from '@/content/index.ts';
 import { reportStorageFailure, useLiveQuery } from '@/hooks/useLiveQuery.ts';
 import { db } from '@/storage/db.ts';
 import { clearPrediction, savePrediction } from '@/storage/progress.ts';
@@ -12,6 +14,18 @@ const ExerciseView = lazy(() => import('@/features/practice/ExerciseView.tsx').t
 const TangentWidget = lazy(() => import('./widgets/TangentWidget.tsx').then((m) => ({ default: m.TangentWidget })));
 const DifferenceQuotientWidget = lazy(() => import('./widgets/DifferenceQuotientWidget.tsx').then((m) => ({ default: m.DifferenceQuotientWidget })));
 const DerivativeGraphWidget = lazy(() => import('./widgets/DerivativeGraphWidget.tsx').then((m) => ({ default: m.DerivativeGraphWidget })));
+const ComplexPlaneWidget = lazy(() => import('./widgets/ComplexPlaneWidget.tsx').then((m) => ({ default: m.ComplexPlaneWidget })));
+const ComplexRootsWidget = lazy(() => import('./widgets/ComplexRootsWidget.tsx').then((m) => ({ default: m.ComplexRootsWidget })));
+const TaylorWidget = lazy(() => import('./widgets/TaylorWidget.tsx').then((m) => ({ default: m.TaylorWidget })));
+const SlopeFieldWidget = lazy(() => import('./widgets/SlopeFieldWidget.tsx').then((m) => ({ default: m.SlopeFieldWidget })));
+const NewtonWidget = lazy(() => import('./widgets/NewtonWidget.tsx').then((m) => ({ default: m.NewtonWidget })));
+const OscillatorWidget = lazy(() => import('./widgets/OscillatorWidget.tsx').then((m) => ({ default: m.OscillatorWidget })));
+const RiemannWidget = lazy(() => import('./widgets/RiemannWidget.tsx').then((m) => ({ default: m.RiemannWidget })));
+const AreaWidget = lazy(() => import('./widgets/AreaWidget.tsx').then((m) => ({ default: m.AreaWidget })));
+const UnitCircleWidget = lazy(() => import('./widgets/UnitCircleWidget.tsx').then((m) => ({ default: m.UnitCircleWidget })));
+const LimitWidget = lazy(() => import('./widgets/LimitWidget.tsx').then((m) => ({ default: m.LimitWidget })));
+const TransformWidget = lazy(() => import('./widgets/TransformWidget.tsx').then((m) => ({ default: m.TransformWidget })));
+const InverseWidget = lazy(() => import('./widgets/InverseWidget.tsx').then((m) => ({ default: m.InverseWidget })));
 
 const prose = 'prose-math';
 
@@ -23,6 +37,30 @@ function Widget({ block }: { block: WidgetBlock }) {
       return <DifferenceQuotientWidget fn={block.fn} x0={block.x0} h={block.h} {...(block.view ? { view: block.view } : {})} />;
     case 'derivative-graph':
       return <DerivativeGraphWidget fn={block.fn} x0={block.x0} {...(block.view ? { view: block.view } : {})} />;
+    case 'complex-plane':
+      return <ComplexPlaneWidget mode={block.mode} z={block.z} {...(block.w ? { w: block.w } : {})} />;
+    case 'complex-roots':
+      return <ComplexRootsWidget w={block.w} n={block.n} />;
+    case 'taylor':
+      return <TaylorWidget fn={block.fn} x0={block.x0} n={block.n} {...(block.maxOrder ? { maxOrder: block.maxOrder } : {})} {...(block.view ? { view: block.view } : {})} />;
+    case 'slope-field':
+      return <SlopeFieldWidget fn={block.fn} x0={block.x0} y0={block.y0} view={block.view} {...(block.h ? { h: block.h } : {})} />;
+    case 'newton':
+      return <NewtonWidget fn={block.fn} x0={block.x0} view={block.view} />;
+    case 'oscillator':
+      return <OscillatorWidget b={block.b} c={block.c} y0={block.y0} v0={block.v0} />;
+    case 'riemann':
+      return <RiemannWidget fn={block.fn} a={block.a} b={block.b} n={block.n} rule={block.rule} view={block.view} />;
+    case 'area':
+      return <AreaWidget fn={block.fn} lower={block.lower} a={block.a} b={block.b} view={block.view} />;
+    case 'unit-circle':
+      return <UnitCircleWidget theta={block.theta} />;
+    case 'limit':
+      return <LimitWidget fn={block.fn} x0={block.x0} view={block.view} />;
+    case 'transform':
+      return <TransformWidget fn={block.fn} a={block.a} b={block.b} c={block.c} d={block.d} sliders={block.sliders} view={block.view} />;
+    case 'inverse':
+      return <InverseWidget fn={block.fn} x0={block.x0} domain={block.domain} view={block.view} />;
   }
 }
 
@@ -90,13 +128,15 @@ function EmbeddedExercise({ block }: { block: Extract<Block, { type: 'exercise' 
     <div className="rounded-md border border-line bg-panel p-4">
       <div className="mb-3 flex items-baseline justify-between gap-3 text-sm">
         <span className="font-medium">{block.title ?? generator.title}</span>
-        <a href={`#/practice/${generator.id}?d=${block.difficulty}&mode=fixed`} className="text-xs text-ink-muted hover:text-ink">
+        <a href={`#/practice/${generator.id}?d=${block.difficulty}&mode=fixed`} className="shrink-0 text-xs text-ink-muted hover:text-ink">
           Flere opgaver af denne type
         </a>
       </div>
-      <Suspense fallback={<div className="h-40" />}>
-        <ExerciseView key={seed} exercise={exercise} context="lesson" onNext={() => setSeed((s) => s + 1)} nextLabel="Ny variant" />
-      </Suspense>
+      <ErrorBoundary what="Opgaven">
+        <Suspense fallback={<div className="h-40" />}>
+          <ExerciseView key={seed} exercise={exercise} context="lesson" onNext={() => setSeed((s) => s + 1)} nextLabel="Ny variant" />
+        </Suspense>
+      </ErrorBoundary>
     </div>
   );
 }
@@ -206,9 +246,11 @@ export function BlockView({ block, lessonId }: { block: Block; lessonId: string 
     case 'widget':
       return (
         <figure className="m-0">
-          <Suspense fallback={<div className="h-80 rounded-md border border-line bg-sunken" />}>
-            <Widget block={block} />
-          </Suspense>
+          <ErrorBoundary what="Figuren">
+            <Suspense fallback={<div className="h-80 rounded-md border border-line bg-sunken" />}>
+              <Widget block={block} />
+            </Suspense>
+          </ErrorBoundary>
           {block.caption && (
             <figcaption className="mt-2 max-w-[68ch] text-sm text-ink-muted">
               <RichText text={block.caption} />

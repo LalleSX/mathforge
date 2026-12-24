@@ -4,7 +4,8 @@ import { fromDecimalString, rat, ratEquals, ONE, MINUS_ONE } from './rational.ts
 /** Elementary functions the engine understands. */
 export type FnName = 'sin' | 'cos' | 'tan' | 'exp' | 'ln' | 'log10' | 'abs' | 'arcsin' | 'arccos' | 'arctan';
 
-export type ConstName = 'pi' | 'e';
+/** `i` is the imaginary unit. The real evaluator and normal form reject it; see `complex/`. */
+export type ConstName = 'pi' | 'e' | 'i';
 
 /**
  * Expression tree. Subtraction is `a + (-1)·b`, division is `a · b^(-1)`,
@@ -43,6 +44,7 @@ export const sym = (name: string): Expr => ({ kind: 'sym', name });
 export const constant = (name: ConstName): Expr => ({ kind: 'const', name });
 export const PI = constant('pi');
 export const E = constant('e');
+export const I = constant('i');
 export const X = sym('x');
 
 export function add(...terms: Expr[]): Expr {

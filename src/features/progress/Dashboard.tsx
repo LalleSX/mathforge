@@ -1,14 +1,15 @@
 import { formatDuration, ui } from '@/app/i18n.ts';
 import { Icon } from '@/components/Icon.tsx';
 import { ExerciseSymbol } from '@/features/practice/ExerciseSymbol.tsx';
-import { chapterById, course, generators, lessonById, orderedLessons, skillById } from '@/content/index.ts';
+import { availableChapters, chapterById, course, exerciseTypes, lessonById, orderedLessons, skillById } from '@/content/index.ts';
 import type { Recommendation } from '@/engine/assessment/recommend.ts';
 import { recommend } from '@/engine/assessment/recommend.ts';
 import { useNow } from '@/hooks/useNow.ts';
 import { dailyActivity, localDay } from '@/storage/activity.ts';
+import { calculatorHref, calculators } from '@/features/formulas/calculators.ts';
 import { practiceHref } from '@/features/practice/links.ts';
-import { lessonInfos, useProgressData } from './data.ts';
-import { SkillTable } from './SkillTable.tsx';
+import { currentChapter, lessonInfos, useProgressData } from './data.ts';
+import { SkillChapters } from './SkillTable.tsx';
 import { TangentPreview } from './TangentPreview.tsx';
 import { LessonList } from '@/features/learn/LessonList.tsx';
 
@@ -28,7 +29,7 @@ function NextStep({ rec, data }: { rec?: Recommendation; data: Data }) {
         <div className="min-w-0 px-5 py-6 @lg:px-6 @3xl:px-8 @5xl:px-10">
           <div className="flex items-center gap-2 text-sm font-medium text-tangent">
             <Icon name={lesson ? 'learn' : 'practice'} />
-            {chapter ? `Kapitel ${chapter.number} · ${chapter.title}` : rec?.kind === 'review' ? 'Tid til repetition' : 'Øv differentialregning'}
+            {chapter ? `Kapitel ${chapter.number} · ${chapter.title}` : rec?.kind === 'review' ? 'Tid til repetition' : 'Øv dig videre'}
           </div>
           <h2 id="next-h" className="mt-3 font-serif text-[clamp(1.6rem,1rem+1.6cqi,2.4rem)] leading-[1.22] font-medium tracking-[-0.035em]">
             {lesson?.title ?? (skill && skillById.get(skill)?.title) ?? 'Alle lektioner gennemført'}
@@ -119,6 +120,8 @@ export function Dashboard() {
   const suggestions = recs.slice(1).filter((r) => r.kind === 'practice-skill');
   const moreReviews = recs[0]?.kind === 'review' ? recs[0].skills.slice(1) : [];
   const targets = [...moreReviews, ...suggestions.map((r) => r.skillId)];
+  const chapter = currentChapter(recs, data.mastery);
+  const practised = new Set(data.mastery.filter((m) => m.attempts > 0).map((m) => skillById.get(m.skillId)?.chapter));
   const date = new Date(now);
   return (
     <div className="page @container">
@@ -139,14 +142,17 @@ export function Dashboard() {
         <div className="min-w-0">
           <section aria-labelledby="lessons-h">
             <div className="flex items-baseline justify-between gap-2 border-b border-line pb-3">
-              <h2 id="lessons-h" className="section-title">Lektioner</h2>
+              <h2 id="lessons-h" className="section-title">{chapter.title}</h2>
               <a href="#/learn" className="inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-tangent">Alle kapitler <Icon name="arrow" size={15} /></a>
             </div>
-            <LessonList lessons={orderedLessons} progress={data.lessons} />
+            <LessonList lessons={orderedLessons.filter((l) => l.chapter === chapter.id)} progress={data.lessons} />
           </section>
 
           <section className="mt-8" aria-labelledby="practice-h">
-            <h2 id="practice-h" className="section-title border-b border-line pb-3">Øvelser</h2>
+            <div className="flex items-baseline justify-between gap-2 border-b border-line pb-3">
+              <h2 id="practice-h" className="section-title">Øvelser</h2>
+              <a href="#/practice" className="inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-tangent">Alle opgavetyper <Icon name="arrow" size={15} /></a>
+            </div>
             <ul className="divide-y divide-line">
               {targets.map((s) => (
                 <li key={s}>
@@ -155,7 +161,7 @@ export function Dashboard() {
                   </a>
                 </li>
               ))}
-              {generators.map((g) => (
+              {exerciseTypes.filter((g) => g.topic === chapter.id).map((g) => (
                 <li key={g.id}>
                   <a href={`#/practice/${g.id}`} className="group flex items-center gap-3 py-3.5 text-sm hover:text-tangent">
                     <ExerciseSymbol generator={g.id} />
@@ -173,9 +179,10 @@ export function Dashboard() {
             <h2 id="tools-h" className="section-title border-b border-line pb-3">Værktøjer</h2>
             <ul className="divide-y divide-line">
               {([
+                ['exam', '#/exam', 'Prøveeksamen på tid'],
                 ['explore', '#/explore', 'Tegn og undersøg funktioner'],
                 ['formulas', '#/formulas', 'Formelsamling'],
-                ['practice', '#/formulas/calculator', 'Differentiér et udtryk'],
+                ...calculators.map((c) => ['practice', calculatorHref(c.id), c.title] as const),
               ] as const).map(([icon, href, title]) => (
                 <li key={href}>
                   <a className="group flex items-center gap-3 py-3.5 text-sm font-medium hover:text-tangent" href={href}>
@@ -189,10 +196,10 @@ export function Dashboard() {
           </section>
         </div>
       </div>
-      {data.mastery.some((m) => m.attempts > 0) && (
+      {practised.size > 0 && (
         <section aria-labelledby="skills-h" className="mt-8">
-          <h2 id="skills-h" className="section-title mb-2">Færdigheder i differentialregning</h2>
-          <SkillTable mastery={data.mastery} now={now} />
+          <h2 id="skills-h" className="section-title mb-3">Færdigheder</h2>
+          <SkillChapters chapters={availableChapters.filter((c) => practised.has(c.id))} mastery={data.mastery} now={now} />
         </section>
       )}
       {!data.failed && <p className="mt-8 border-t border-line pt-4 text-xs text-ink-faint">Dine fremskridt gemmes kun i denne browser.</p>}

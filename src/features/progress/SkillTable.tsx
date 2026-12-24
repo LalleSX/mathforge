@@ -4,14 +4,49 @@ import { practiceForSkill, skills } from '@/content/index.ts';
 import type { MasteryRecord } from '@/engine/assessment/mastery.ts';
 import { isDue, masteryLevel } from '@/engine/assessment/mastery.ts';
 import { practiceHref } from '@/features/practice/links.ts';
+import type { Chapter } from '@/types/content.ts';
 import { LEVEL_TEXT, MasteryDot } from './MasteryDot.tsx';
 
-export function SkillTable({ mastery, now, detailed = false }: { mastery: readonly MasteryRecord[]; now: number; detailed?: boolean }) {
+interface TableProps {
+  mastery: readonly MasteryRecord[];
+  now: number;
+  detailed?: boolean;
+}
+
+/** One collapsible table per chapter, so a long course stays easy to scan. */
+export function SkillChapters({ chapters, openChapter, ...table }: TableProps & { chapters: readonly Chapter[]; openChapter?: string }) {
+  const practised = new Set(table.mastery.filter((m) => m.attempts > 0).map((m) => m.skillId));
+  const due = new Set(table.mastery.filter((m) => isDue(m, table.now)).map((m) => m.skillId));
+  return (
+    <div className="border-b border-line">
+      {chapters.map((c) => {
+        const own = skills.filter((s) => s.chapter === c.id);
+        const count = own.filter((s) => practised.has(s.id)).length;
+        const dueCount = own.filter((s) => due.has(s.id)).length;
+        return (
+          <details key={c.id} open={count > 0 || c.id === openChapter} className="group/chapter border-t border-line">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2.5 py-2 hover:text-tangent [&::-webkit-details-marker]:hidden">
+              <Icon name="chevron" size={15} className="shrink-0 text-ink-faint group-open/chapter:rotate-90" />
+              <h3 className="min-w-0 flex-1 font-medium">{c.title}</h3>
+              {dueCount > 0 && <span className="text-xs font-medium text-tangent">{dueCount} til repetition</span>}
+              <span className="text-xs text-ink-muted tabular-nums">{count} af {own.length} øvet</span>
+            </summary>
+            <div className="ps-6 pb-4">
+              <SkillTable chapter={c} {...table} />
+            </div>
+          </details>
+        );
+      })}
+    </div>
+  );
+}
+
+function SkillTable({ chapter, mastery, now, detailed = false }: TableProps & { chapter: Chapter }) {
   const byId = new Map(mastery.map((m) => [m.skillId, m]));
   return (
     <div className="@container">
       <table className="w-full text-left text-sm">
-        <caption className="sr-only">Færdigheder og næste repetition</caption>
+        <caption className="sr-only">Færdigheder i {chapter.title} og næste repetition</caption>
         <thead>
           <tr className="text-xs text-ink-muted">
             <th scope="col" className="py-2 font-normal">Færdighed</th>
@@ -21,7 +56,7 @@ export function SkillTable({ mastery, now, detailed = false }: { mastery: readon
           </tr>
         </thead>
         <tbody>
-          {skills.map((s) => {
+          {skills.filter((s) => s.chapter === chapter.id).map((s) => {
             const m = byId.get(s.id);
             const level = masteryLevel(m);
             const due = m && isDue(m, now);

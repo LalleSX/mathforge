@@ -15,6 +15,7 @@ import { createRng } from '@/engine/generation/random.ts';
 import type { Difficulty, ExerciseGenerator, ExerciseInstance, RichText, SolutionStep } from '@/engine/generation/types.ts';
 import type { MistakePattern } from '@/engine/validation/answer.ts';
 import { checkEquivalence } from '@/engine/validation/equivalence.ts';
+import { exerciseType } from './catalog.ts';
 import { L, MISTAKE_TEXT, RULE_SKILL, chainEq, explainStep, partsHint, ruleHint, structureHint } from './derivative-text.ts';
 
 // ---------- Function pools ----------
@@ -30,12 +31,14 @@ const sign = (n: number): string => (n < 0 ? `- ${-n}` : `+ ${n}`);
 const coef = (n: number): string => (n === 1 ? '' : n === -1 ? '-' : String(n));
 const INTEGER_POINTS = [-2, -1, 0, 1, 2, 3].map((n) => num(n));
 const POSITIVE_POINTS = [1, 2, 3].map((n) => num(n));
+/** 0 and 1, without the one where x + c or x² + c is 8: √8 would not be a finished answer. */
+const rootPoints = (c: number): Expr[] => [0, 1].filter((n) => n + c !== 8).map((n) => num(n));
 const TRIG_POINTS: Expr[] = [num(0), mul(num(1, 6), PI), mul(num(1, 3), PI), mul(num(1, 2), PI), PI];
 
 function polynomial(rng: Rng): Candidate {
   const degrees = rng.shuffle([2, 3, 4, 5, 6]).slice(0, rng.int(2, 3)).sort((a, b) => b - a);
   let src = degrees.map((d, i) => `${i === 0 ? coef(rng.nonZero(-6, 6)) : sign(rng.nonZero(-9, 9)).replace(/ 1$/, ' ')}x^${d}`).join(' ');
-  if (rng.chance(0.6)) src += ` ${sign(rng.nonZero(-9, 9))}x`;
+  if (rng.chance(0.6)) src += ` ${sign(rng.nonZero(-9, 9)).replace(/ 1$/, ' ')}x`;
   if (rng.chance(0.6)) src += ` ${sign(rng.nonZero(-9, 9))}`;
   return { f: T(src), points: INTEGER_POINTS };
 }
@@ -94,7 +97,7 @@ function chain(rng: Rng): Candidate {
     [`e^(${coef(a)}x^2)`, [num(0), num(1)]],
     [`(${linear})^${k}`, [num(0), num(1)]],
     [`ln(x^2 + ${c})`, [num(0), num(1), num(2)]],
-    [`sqrt(x^2 + ${c})`, [num(0), num(1)]],
+    [`sqrt(x^2 + ${c})`, rootPoints(c)],
     [`sin(x^2)`, [num(0)]],
     [`(x^2 ${sign(b)})^${k}`, [num(0), num(1)]],
     [`ln(${Math.abs(a)}x + ${c})`, [num(0), num(1)]],
@@ -112,11 +115,12 @@ function combined(rng: Rng): Candidate {
     [`x*sin(${coef(a)}x)`, [num(0), PI]],
     [`e^(${coef(a)}x)*cos(x)`, [num(0), PI]],
     [`x^2*ln(x^2 + ${c})`, [num(0), num(1)]],
-    [`x*sqrt(x^2 + ${c})`, [num(0), num(1)]],
+    [`x*sqrt(x^2 + ${c})`, rootPoints(c)],
     [`e^(${coef(a)}x)/x`, [num(1), num(2)]],
     [`sin(x)^${b}`, [num(0), mul(num(1, 2), PI)]],
     [`ln(x)/x^${b}`, [num(1), num(2)]],
-    [`x/sqrt(x + ${c})`, [num(0), num(1)]],
+    // At 1 the answer is a fraction within a fraction unless the root is a whole number.
+    [`x/sqrt(x + ${c})`, c === 3 || c === 8 ? [num(1)] : [num(0)]],
     [`e^(-x^2)*x`, [num(0), num(1)]],
   ];
   const [src, points] = rng.pick(options);
@@ -129,14 +133,6 @@ const POOLS: Record<Difficulty, (rng: Rng) => Candidate> = {
   3: productOrQuotient,
   4: chain,
   5: combined,
-};
-
-const LEVELS: Record<Difficulty, string> = {
-  1: 'Polynomier',
-  2: 'Standardfunktioner',
-  3: 'Produkt og kvotient',
-  4: 'Sammensatte funktioner',
-  5: 'Kombinerede regler',
 };
 
 // ---------- Shared helpers ----------
@@ -205,10 +201,7 @@ function generateDerivative(seed: number, difficulty: Difficulty): ExerciseInsta
     key: { generator: 'derivative', difficulty, seed },
     prompt: "Bestem den afledte funktion $f'(x)$.",
     given: fLatex(c.f),
-    answerLabel: "f'(x) =",
-    answerName: 'Den afledte funktion',
-    answer: { kind: 'expression', expected: df, mistakes },
-    answerLatex: `f'(x) = ${L(df)}`,
+    answers: [{ kind: 'expression', label: "f'(x) =", name: 'Den afledte funktion', latex: `f'(x) = ${L(df)}`, expected: df, mistakes }],
     hints: hintsFor(step),
     solution: [explainStep(step), { title: 'Resultat', latex: `f'(x) = ${L(df)}` }],
     skills: skillsOf(step),
@@ -239,10 +232,17 @@ function generateValue(seed: number, difficulty: Difficulty): ExerciseInstance {
     key: { generator: 'derivative-value', difficulty, seed },
     prompt: `Bestem differentialkvotienten $f'(${x0L})$ eksakt.`,
     given: fLatex(c.f),
-    answerLabel: `f'(${x0L}) =`,
-    answerName: 'Differentialkvotienten i det angivne punkt',
-    answer: { kind: 'number', expected, exact: true, mistakes },
-    answerLatex: `f'(${x0L}) = ${L(expected)}`,
+    answers: [
+      {
+        kind: 'number',
+        label: `f'(${x0L}) =`,
+        name: 'Differentialkvotienten i det angivne punkt',
+        latex: `f'(${x0L}) = ${L(expected)}`,
+        expected,
+        exact: true,
+        mistakes,
+      },
+    ],
     hints: [...hintsFor(step).slice(0, 2), `Indsæt $x = ${x0L}$ i $f'(x) = ${L(df)}$.`],
     solution,
     skills: skillsOf(step, ['diff.value']),
@@ -272,10 +272,7 @@ function generateTangent(seed: number, difficulty: Difficulty): ExerciseInstance
     key: { generator: 'tangent-line', difficulty, seed },
     prompt: `Bestem en ligning for tangenten til grafen for $f$ i punktet $P\\bigl(${x0L},\\,f(${x0L})\\bigr)$.`,
     given: fLatex(c.f),
-    answerLabel: 'y =',
-    answerName: 'Højresiden i tangentens ligning',
-    answer: { kind: 'expression', expected, mistakes },
-    answerLatex: `y = ${L(expected)}`,
+    answers: [{ kind: 'expression', label: 'y =', name: 'Højresiden i tangentens ligning', latex: `y = ${L(expected)}`, expected, mistakes }],
     hints: [
       "Tangentens ligning er $y = f'(x_0)(x - x_0) + f(x_0)$.",
       `Beregn $f(${x0L}) = ${L(y0)}$.`,
@@ -297,34 +294,16 @@ function generateTangent(seed: number, difficulty: Difficulty): ExerciseInstance
 }
 
 export const derivativeGenerator: ExerciseGenerator = {
-  id: 'derivative',
-  title: 'Bestem den afledte funktion',
-  description: 'Differentiér en funktion ved hjælp af regnereglerne.',
-  topic: 'differential-calculus',
-  skills: ['diff.linearity', 'diff.power', 'diff.elementary', 'diff.product', 'diff.quotient', 'diff.chain'],
-  difficulties: [1, 2, 3, 4, 5],
-  levels: LEVELS,
+  ...exerciseType('derivative'),
   generate: generateDerivative,
 };
 
 export const derivativeValueGenerator: ExerciseGenerator = {
-  id: 'derivative-value',
-  title: 'Differentialkvotient i et punkt',
-  description: "Beregn $f'(x_0)$ eksakt.",
-  topic: 'differential-calculus',
-  skills: ['diff.value', 'diff.power', 'diff.elementary', 'diff.product', 'diff.quotient', 'diff.chain'],
-  difficulties: [1, 2, 3, 4, 5],
-  levels: LEVELS,
+  ...exerciseType('derivative-value'),
   generate: generateValue,
 };
 
 export const tangentGenerator: ExerciseGenerator = {
-  id: 'tangent-line',
-  title: 'Tangentens ligning',
-  description: 'Bestem en ligning for tangenten i et givet punkt.',
-  topic: 'differential-calculus',
-  skills: ['diff.tangent', 'diff.value', 'diff.power', 'diff.elementary', 'diff.product', 'diff.chain'],
-  difficulties: [1, 2, 3, 4],
-  levels: LEVELS,
+  ...exerciseType('tangent-line'),
   generate: generateTangent,
 };

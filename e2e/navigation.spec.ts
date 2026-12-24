@@ -44,6 +44,7 @@ test('skip link, palette scrolling and malformed routes preserve keyboard naviga
 });
 
 test('formula deep links override a stale filter and bookmarks persist', async ({ page }) => {
+  test.slow(); // The trace records the whole collection after every step.
   await page.goto('#/formulas');
   const search = page.getByRole('textbox', { name: 'Søg i formler' });
   await search.fill('ingenresultater');
@@ -56,6 +57,10 @@ test('formula deep links override a stale filter and bookmarks persist', async (
   await formula.getByRole('button', { name: 'Bogmærk Kædereglen' }).click();
   await expect(formula.getByRole('button', { name: 'Fjern bogmærke for Kædereglen' })).toBeVisible();
   await page.reload();
+  // The chapters above the formula are added afterwards and must not push it away.
+  await expect(page.getByRole('heading', { name: 'Algebra og ligninger' })).toBeAttached();
+  await expect(formula).toBeInViewport();
+  await expect(formula).toBeFocused();
   await page.getByRole('button', { name: 'Bogmærker 1' }).click();
   await expect(page.getByRole('article')).toHaveCount(1);
   await expect(formula).toBeVisible();

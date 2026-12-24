@@ -1,26 +1,7 @@
 import type { ReactNode } from 'react';
 import { Fragment, memo } from 'react';
+import { tokenizeRichText } from '@/lib/richText.ts';
 import { Tex } from './Tex.tsx';
-
-/**
- * Renders content rich text: prose with `$…$` (inline) and `$$…$$` (display)
- * LaTeX, `**bold**` and `*italic*`. Deliberately tiny: content stays readable
- * as plain strings and needs no Markdown dependency.
- */
-type Token = { t: 'text'; v: string } | { t: 'math'; v: string; display: boolean };
-
-function tokenize(src: string): Token[] {
-  const out: Token[] = [];
-  const re = /\$\$([\s\S]+?)\$\$|\$([^$]+?)\$/g;
-  let last = 0;
-  for (const m of src.matchAll(re)) {
-    if (m.index > last) out.push({ t: 'text', v: src.slice(last, m.index) });
-    out.push(m[1] !== undefined ? { t: 'math', v: m[1], display: true } : { t: 'math', v: m[2]!, display: false });
-    last = m.index + m[0].length;
-  }
-  if (last < src.length) out.push({ t: 'text', v: src.slice(last) });
-  return out;
-}
 
 function emphasis(text: string, keyBase: string): ReactNode[] {
   const parts: ReactNode[] = [];
@@ -36,13 +17,16 @@ function emphasis(text: string, keyBase: string): ReactNode[] {
   return parts;
 }
 
+/** Renders content rich text: prose with LaTeX (see lib/richText.ts), `**bold**` and `*italic*`. Deliberately tiny: content stays readable as plain strings and needs no Markdown dependency. */
 export const RichText = memo(function RichText({ text, as: Tag = 'span', className }: { text: string; as?: 'span' | 'p' | 'div'; className?: string }) {
-  const tokens = tokenize(text);
+  const tokens = tokenizeRichText(text);
   return (
     <Tag className={className}>
-      {tokens.map((tok, i) =>
-        tok.t === 'math' ? <Tex key={i} latex={tok.v} display={tok.display} /> : <Fragment key={i}>{emphasis(tok.v, String(i))}</Fragment>,
-      )}
+      {tokens.map((tok, i) => {
+        if (tok.t === 'text') return <Fragment key={i}>{emphasis(tok.v, String(i))}</Fragment>;
+        const math = <Tex key={i} latex={tok.v} display={tok.display} />;
+        return tok.whole ? <span key={i} className="whitespace-nowrap">{tok.before}{math}{tok.after}</span> : math;
+      })}
     </Tag>
   );
 });

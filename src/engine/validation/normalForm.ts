@@ -76,7 +76,9 @@ interface Form {
   readonly den: Poly;
 }
 
-const monoKey = (m: Monomial): string => m.map(([a, e]) => (e.n === 1n && e.d === 1n ? a : `${a}^${ratToString(e)}`)).join('·');
+/** Function atoms are bracketed, or (sin x)² and sin(x²) would share the key `sin:1*x^2`. */
+const atomKey = (atom: string): string => (atom.includes(':') ? `[${atom}]` : atom);
+const monoKey = (m: Monomial): string => m.map(([a, e]) => (e.n === 1n && e.d === 1n ? atomKey(a) : `${atomKey(a)}^${ratToString(e)}`)).join('·');
 
 function monoMul(a: Monomial, b: Monomial): Monomial {
   const map = new Map<string, Rational>();
@@ -281,6 +283,8 @@ class Normalizer {
         return constForm(e.value);
       case 'const':
         if (e.name === 'pi') return this.atom('π', { kind: 'const' });
+        // Several rewrites (|u|² = u², ln splitting, real roots) fail for complex numbers.
+        if (e.name === 'i') throw new NormalizationError('Complex numbers are split into real and imaginary parts first', 'unsupported');
         return this.atom('exp:1', { kind: 'exp', arg: constForm(ONE) });
       case 'sym':
         if (!this.variables.has(e.name)) return this.atom(`?${e.name}`, { kind: 'other' });
@@ -319,7 +323,7 @@ class Normalizer {
 
   private isE(f: Form): boolean {
     const t = singleTerm(f.num);
-    return polyKey(f.den) === '1*' && t !== null && t.coeff.n === 1n && t.coeff.d === 1n && monoKey(t.mono) === 'exp:1';
+    return polyKey(f.den) === '1*' && t !== null && t.coeff.n === 1n && t.coeff.d === 1n && monoKey(t.mono) === atomKey('exp:1');
   }
 
   rationalPower(base: Form, r: Rational): Form {

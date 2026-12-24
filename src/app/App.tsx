@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { lazy, Suspense, useEffect, useLayoutEffect } from 'react';
-import { formulaById, generatorById, lessonById } from '@/content/index.ts';
+import { ErrorBoundary } from '@/components/ErrorBoundary.tsx';
+import { examById, formulaById, exerciseTypeById, lessonById } from '@/content/index.ts';
+import { calculators } from '@/features/formulas/calculators.ts';
 import { useStorageFailure } from '@/hooks/useLiveQuery.ts';
 import { ui } from './i18n.ts';
 import type { Route } from './router.ts';
@@ -14,21 +16,23 @@ const ProgressPage = lazy(() => import('@/features/progress/ProgressPage.tsx').t
 const LearnIndex = lazy(() => import('@/features/learn/LearnIndex.tsx').then((m) => ({ default: m.LearnIndex })));
 const LessonPage = lazy(() => import('@/features/learn/LessonPage.tsx').then((m) => ({ default: m.LessonPage })));
 const PracticePage = lazy(() => import('@/features/practice/PracticePage.tsx').then((m) => ({ default: m.PracticePage })));
+const ExamPage = lazy(() => import('@/features/exam/ExamPage.tsx').then((m) => ({ default: m.ExamPage })));
 const ExplorePage = lazy(() => import('@/features/explore/ExplorePage.tsx').then((m) => ({ default: m.ExplorePage })));
 const FormulaAtlas = lazy(() => import('@/features/formulas/FormulaAtlas.tsx').then((m) => ({ default: m.FormulaAtlas })));
 
-export type Section = 'dashboard' | 'learn' | 'practice' | 'explore' | 'formulas' | 'progress';
+const SECTIONS = ['learn', 'practice', 'exam', 'explore', 'formulas', 'progress'] as const;
+export type Section = 'dashboard' | (typeof SECTIONS)[number];
 
 function sectionOf(route: Route): Section {
-  const first = route.path[0];
-  return first === 'learn' || first === 'practice' || first === 'explore' || first === 'formulas' || first === 'progress' ? first : 'dashboard';
+  return SECTIONS.find((s) => s === route.path[0]) ?? 'dashboard';
 }
 
 function pageTitle(route: Route): string {
   const [first, id] = route.path;
   if (first === 'learn' && id) return lessonById.get(id)?.title ?? 'Lektionen findes ikke';
-  if (first === 'practice' && id) return generatorById.get(id)?.title ?? 'Opgavetypen findes ikke';
-  if (first === 'formulas' && id) return id === 'calculator' ? 'Differentiér et udtryk' : formulaById.get(id)?.title ?? 'Formlen findes ikke';
+  if (first === 'practice' && id) return exerciseTypeById.get(id)?.title ?? 'Opgavetypen findes ikke';
+  if (first === 'exam' && id && id !== 'session') return examById.get(id)?.title ?? 'Prøven findes ikke';
+  if (first === 'formulas' && id) return (calculators.find((c) => c.id === id) ?? formulaById.get(id))?.title ?? 'Formlen findes ikke';
   const section = sectionOf(route);
   return first && section === 'dashboard' ? 'Siden findes ikke' : ui.nav[section];
 }
@@ -40,10 +44,12 @@ function page(route: Route): ReactNode {
       return second ? <LessonPage key={second} lessonId={second} sectionId={third} /> : <LearnIndex />;
     case 'practice':
       return <PracticePage generatorId={second} query={route.query} />;
+    case 'exam':
+      return <ExamPage id={second} session={third} query={route.query} />;
     case 'explore':
       return <ExplorePage />;
     case 'formulas':
-      return <FormulaAtlas key={second ?? 'index'} formulaId={second} />;
+      return <FormulaAtlas key={`${second ?? 'index'}-${route.query.get('chapter') ?? ''}`} formulaId={second} chapter={route.query.get('chapter')} />;
     case 'progress':
       return <ProgressPage />;
     case undefined:
@@ -100,7 +106,9 @@ export function App() {
           Browseren kunne ikke læse eller gemme alle dine data. Du kan stadig øve dig, men dine fremskridt gemmes muligvis ikke.
         </p>
       )}
-      <Suspense fallback={<div className="p-8 text-ink-faint">{ui.common.loading}</div>}>{page(route)}</Suspense>
+      <ErrorBoundary key={pageKey} what="Siden">
+        <Suspense fallback={<div className="p-8 text-ink-faint">{ui.common.loading}</div>}>{page(route)}</Suspense>
+      </ErrorBoundary>
     </Shell>
   );
 }

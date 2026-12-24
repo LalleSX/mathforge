@@ -54,6 +54,14 @@ describe('recommendations', () => {
   it('starts with the first lesson for a new learner', () => {
     expect(recommend(lessons, new Map(), [], 0)).toEqual([{ kind: 'start-lesson', lessonId: 'a' }]);
   });
+  it('leads around review material until the main path is done', () => {
+    const withReview = [{ id: 'r', prerequisites: [], skills: ['s0'], sectionCount: 3, review: true }, ...lessons];
+    expect(recommend(withReview, new Map(), [], 0)).toEqual([{ kind: 'start-lesson', lessonId: 'a' }]);
+    const finished = new Map(['a', 'b'].map((id) => [id, { completed: true, sectionsSeen: 4, updatedAt: 1 }]));
+    expect(recommend(withReview, finished, [], 0)).toContainEqual({ kind: 'start-lesson', lessonId: 'r' });
+    const reading = new Map([['r', { completed: false, sectionsSeen: 1, updatedAt: 1 }]]);
+    expect(recommend(withReview, reading, [], 0)[0]).toMatchObject({ kind: 'continue-lesson', lessonId: 'r' });
+  });
   it('still recommends a skill whose only stored record has no evidence', () => {
     const progress = new Map([['a', { completed: true, sectionsSeen: 4, updatedAt: 1 }]]);
     expect(recommend(lessons, progress, [emptyRecord('s1')], 1)).toContainEqual({ kind: 'practice-skill', skillId: 's1', reason: 'new' });

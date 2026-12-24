@@ -1,4 +1,4 @@
-import type { Expr } from './expr.ts';
+import type { ConstName, Expr } from './expr.ts';
 import { freeSymbols } from './expr.ts';
 import type { Rational } from './rational.ts';
 import { add, div, mul, ONE, toNumber, ZERO } from './rational.ts';
@@ -31,6 +31,9 @@ export function realPow(base: number, exponent: number, oddDenominator = false, 
   return finite(base ** exponent);
 }
 
+/** The imaginary unit has no real value, so every real evaluation containing it is undefined. */
+const constantValue = (name: ConstName): number => (name === 'pi' ? Math.PI : name === 'e' ? Math.E : NaN);
+
 function applyFn(name: string, a: number): number {
   switch (name) {
     case 'sin':
@@ -62,7 +65,7 @@ function applyFn(name: string, a: number): number {
 
 /** A fraction in parsed input is a product with a reciprocal. Recover its
  * reduced numerator and denominator exactly, without guessing from a float. */
-function rationalExponent(e: Expr): Rational | null {
+export function rationalExponent(e: Expr): Rational | null {
   if (e.kind === 'num') return e.value;
   if (e.kind === 'pow' && e.exp.kind === 'num' && e.exp.value.n === -1n && e.exp.value.d === 1n) {
     const base = rationalExponent(e.base);
@@ -83,7 +86,7 @@ export function evaluate(e: Expr, env: Env): number {
     case 'num':
       return toNumber(e.value);
     case 'const':
-      return e.name === 'pi' ? Math.PI : Math.E;
+      return constantValue(e.name);
     case 'sym': {
       const v = env[e.name];
       return v === undefined ? NaN : v;
@@ -135,7 +138,7 @@ export function compile(e: Expr, variable = 'x', env: Env = {}): CompiledFn {
         return () => v;
       }
       case 'const': {
-        const v = n.name === 'pi' ? Math.PI : Math.E;
+        const v = constantValue(n.name);
         return () => v;
       }
       case 'sym': {

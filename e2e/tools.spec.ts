@@ -102,3 +102,41 @@ test('calculator examples produce steps and open the correct practice rule', asy
   await page.getByRole('link', { name: 'Øv kvotientreglen' }).click();
   await expect(page).toHaveURL(/practice\/derivative\?d=3&seed=\d+&mode=fixed&skill=diff\.quotient/);
 });
+
+test('the integral calculator is exact where it can be, numerical where it must be, and refuses a pole', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('#/formulas/integral');
+  const result = page.getByRole('region', { name: 'Integration' });
+  await page.getByRole('button', { name: 'Substitution' }).click();
+  await expect(result).toContainText('\\frac{1}{2}\\mathrm{e}^{x^{2}} + C');
+  await expect(result).toContainText('\\approx 0{,}859141');
+  await expect(page.getByText('Integrationsprøven', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Kun numerisk' }).click();
+  await expect(result).toContainText('MathForge kan ikke finde en stamfunktion');
+  await expect(result).toContainText('\\approx 0{,}746824');
+  await expect(page.getByRole('heading', { name: 'Regler og mellemregninger' })).toHaveCount(0);
+  // 1/x from −1 to 1 crosses a pole, although ln|x| has a value at both ends.
+  await page.getByRole('button', { name: 'Ryd felt' }).click();
+  await expect(page.locator('math-field').first()).toBeFocused();
+  await page.keyboard.type('1/x', { delay: 35 });
+  await page.locator('math-field[aria-label="Nedre grænse a"]').focus();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.type('-1', { delay: 35 });
+  await expect(result).toContainText('MathForge kan ikke beregne integralet');
+  await expect(page.locator('.katex-error')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test('the integral in Explore follows its bounds and tells a negative area apart', async ({ page }) => {
+  await page.goto('#/explore');
+  await page.getByRole('button', { name: /Vælg funktion 2/ }).click();
+  await page.getByRole('checkbox', { name: 'Integral' }).check();
+  // x²/4 from 0 to 2 is 2/3.
+  const upper = page.getByRole('slider', { name: 'Integralets øvre grænse x₂' });
+  await expect(upper).toHaveAttribute('aria-valuetext', 'x₂ = 2, integralet er cirka 0,6667');
+  await upper.press('ArrowRight');
+  await expect(upper).not.toHaveAttribute('aria-valuetext', /0,6667/);
+  await page.getByRole('textbox', { name: 'Nedre grænse x₁' }).fill('3');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert')).toContainText('Vælg et tal under x₂');
+});

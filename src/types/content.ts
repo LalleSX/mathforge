@@ -4,6 +4,7 @@
  * renders it without knowing any particular lesson.
  */
 import type { Difficulty, ExerciseGenerator, RichText } from '@/engine/generation/types.ts';
+import type { RiemannRule } from '@/engine/numerics/quadrature.ts';
 
 export type { Difficulty, ExerciseGenerator, RichText };
 
@@ -57,12 +58,22 @@ export interface Chapter {
   readonly summary: RichText;
   readonly role: ChapterRole;
   readonly status: ChapterStatus;
+  /**
+   * Material the learner has met before the course. It can be opened at any
+   * time, but the main path leads around it: other lessons may link to it,
+   * never require it.
+   */
+  readonly review?: true;
   readonly lessons: readonly string[];
   readonly prerequisites: readonly string[];
 }
 
 // ---------- Lessons ----------
 
+/**
+ * What the app needs to know about every lesson at startup: navigation, search
+ * and progress. The blocks are in a `LessonBody`, loaded when a lesson opens.
+ */
 export interface Lesson {
   readonly id: string;
   readonly chapter: string;
@@ -72,14 +83,18 @@ export interface Lesson {
   readonly objectives: readonly LearningObjective[];
   /** Lessons that should come first. */
   readonly prerequisites: readonly string[];
+  /** Review lessons worth a look first. Unlike the prerequisites, they hold nothing back. */
+  readonly refresh?: readonly string[];
   readonly sections: readonly LessonSection[];
 }
 
 export interface LessonSection {
   readonly id: string;
   readonly title: string;
-  readonly blocks: readonly Block[];
 }
+
+/** The blocks of each section, by section id. */
+export type LessonBody = Readonly<Record<string, readonly Block[]>>;
 
 export interface DerivationLine {
   readonly latex: string;
@@ -136,7 +151,35 @@ export type WidgetBlock = { readonly type: 'widget'; readonly caption?: RichText
 export type WidgetSpec =
   | { readonly widget: 'tangent'; readonly fn: string; readonly x0: number; readonly view?: ViewSpec; readonly showDerivative?: boolean }
   | { readonly widget: 'difference-quotient'; readonly fn: string; readonly x0: number; readonly h: number; readonly view?: ViewSpec }
-  | { readonly widget: 'derivative-graph'; readonly fn: string; readonly x0: number; readonly view?: ViewSpec };
+  | { readonly widget: 'derivative-graph'; readonly fn: string; readonly x0: number; readonly view?: ViewSpec }
+  /** z and w in the complex plane, or z with its n-th roots. */
+  | { readonly widget: 'complex-plane'; readonly mode: 'sum' | 'product' | 'polar'; readonly z: ComplexSpec; readonly w?: ComplexSpec }
+  | { readonly widget: 'complex-roots'; readonly w: ComplexSpec; readonly n: number }
+  /** f with its Taylor polynomial of order n (0 to `maxOrder`). */
+  | { readonly widget: 'taylor'; readonly fn: string; readonly x0: number; readonly n: number; readonly maxOrder?: number; readonly view?: ViewSpec }
+  /** The slope field of y' = fn(x, y) with the solution through a movable point. */
+  | { readonly widget: 'slope-field'; readonly fn: string; readonly x0: number; readonly y0: number; readonly h?: number; readonly view: ViewSpec }
+  | { readonly widget: 'newton'; readonly fn: string; readonly x0: number; readonly view: ViewSpec }
+  /** y'' + by' + cy = 0 with its characteristic roots and solution curve. */
+  | { readonly widget: 'oscillator'; readonly b: number; readonly c: number; readonly y0: number; readonly v0: number }
+  /** The integral of f from a to b beside a sum of n strips. */
+  | { readonly widget: 'riemann'; readonly fn: string; readonly a: number; readonly b: number; readonly n: number; readonly rule?: RiemannRule; readonly view?: ViewSpec }
+  /** The region between f and `lower` (the x-axis by default) from a to b: its integral beside its area. */
+  | { readonly widget: 'area'; readonly fn: string; readonly lower?: string; readonly a: number; readonly b: number; readonly view?: ViewSpec }
+  /** The point at angle `theta` (radians) on the unit circle beside the graphs of sine and cosine. */
+  | { readonly widget: 'unit-circle'; readonly theta: number }
+  /** f on both sides of x0, where it need not be defined, with a table of values. */
+  | { readonly widget: 'limit'; readonly fn: string; readonly x0: number; readonly view?: ViewSpec }
+  /** y = a·f(b(x − c)) + d beside y = f(x), with a slider for each parameter in `sliders` (all four by default). */
+  | { readonly widget: 'transform'; readonly fn: string; readonly a?: number; readonly b?: number; readonly c?: number; readonly d?: number; readonly sliders?: readonly TransformParameter[]; readonly view?: ViewSpec }
+  /** f on `domain`, where it is one-to-one, and its inverse as the reflection in y = x. */
+  | { readonly widget: 'inverse'; readonly fn: string; readonly x0: number; readonly domain?: readonly [number, number]; readonly view?: ViewSpec };
+
+export type { RiemannRule };
+export type TransformParameter = 'a' | 'b' | 'c' | 'd';
+
+/** Real and imaginary part. */
+export type ComplexSpec = readonly [number, number];
 
 export interface ViewSpec {
   readonly xMin: number;

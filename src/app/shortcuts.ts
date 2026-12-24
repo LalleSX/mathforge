@@ -7,10 +7,12 @@ export function isTyping(e: KeyboardEvent): boolean {
   const el = e.composedPath()[0] as HTMLElement | undefined;
   if (!el || !(el instanceof HTMLElement)) return false;
   const tag = el.tagName;
+  // A letter does nothing in a radio button or checkbox, so the shortcuts still apply there.
+  if (el instanceof HTMLInputElement && (el.type === 'radio' || el.type === 'checkbox')) return false;
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable || tag === 'MATH-FIELD' || el.closest('math-field') !== null;
 }
 
-const GOTO: Record<string, string> = { o: '/', l: '/learn', ø: '/practice', u: '/explore', f: '/formulas', p: '/progress' };
+const GOTO: Record<string, string> = { o: '/', l: '/learn', ø: '/practice', e: '/exam', u: '/explore', f: '/formulas', p: '/progress' };
 
 /** Global keyboard shortcuts: Ctrl/⌘ K palette, Ctrl/⌘ B sidebar, ? help, g + key navigation. */
 export function useGlobalShortcuts(): void {

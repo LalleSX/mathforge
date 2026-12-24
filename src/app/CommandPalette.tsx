@@ -2,7 +2,8 @@ import { useLayoutEffect, useMemo, useState } from 'react';
 import { plainText } from '@/components/RichText.tsx';
 import { Dialog } from '@/components/Dialog.tsx';
 import { Icon } from '@/components/Icon.tsx';
-import { formulas, generators, orderedLessons } from '@/content/index.ts';
+import { chapterById, exams, formulaChapters, exerciseTypes, orderedLessons } from '@/content/index.ts';
+import { calculators } from '@/features/formulas/calculators.ts';
 import { ui } from './i18n.ts';
 import { navigate } from './router.ts';
 import { useUi } from './store.ts';
@@ -53,21 +54,26 @@ function buildCommands(): Command[] {
     { id: 'p-dash', group: 'pages', title: ui.nav.dashboard, keywords: 'oversigt hjem dashboard start', run: go('/') },
     { id: 'p-learn', group: 'pages', title: ui.nav.learn, keywords: 'lær lektioner kursus kapitler', run: go('/learn') },
     { id: 'p-practice', group: 'pages', title: ui.nav.practice, keywords: 'øv opgaver træning', run: go('/practice') },
+    { id: 'p-exam', group: 'pages', title: ui.nav.exam, keywords: 'eksamen prøve sæt test på tid', run: go('/exam') },
     { id: 'p-explore', group: 'pages', title: ui.nav.explore, keywords: 'udforsk graf plot laboratorium funktion', run: go('/explore') },
     { id: 'p-formulas', group: 'pages', title: ui.nav.formulas, keywords: 'formler formelsamling', run: go('/formulas') },
     { id: 'p-progress', group: 'pages', title: ui.nav.progress, keywords: 'fremskridt statistik mestring repetition', run: go('/progress') },
   ];
+  const chapterTitle = (id: string): string => chapterById.get(id)?.title ?? '';
   for (const l of orderedLessons) {
-    cmds.push({ id: `l-${l.id}`, group: 'lessons', title: l.title, detail: plainText(l.summary), keywords: plainText(l.summary), run: go(`/learn/${l.id}`) });
+    cmds.push({ id: `l-${l.id}`, group: 'lessons', title: l.title, detail: plainText(l.summary), keywords: `${plainText(l.summary)} ${chapterTitle(l.chapter)}`, run: go(`/learn/${l.id}`) });
     for (const s of l.sections)
       cmds.push({ id: `s-${l.id}-${s.id}`, group: 'sections', title: s.title, detail: l.title, keywords: l.title, run: go(`/learn/${l.id}/${s.id}`) });
   }
-  for (const f of formulas)
-    cmds.push({ id: `f-${f.id}`, group: 'formulas', title: f.title, detail: f.group, keywords: `${(f.keywords ?? []).join(' ')} ${f.group}`, run: go(`/formulas/${f.id}`) });
-  for (const g of generators)
-    cmds.push({ id: `g-${g.id}`, group: 'practice', title: g.title, detail: plainText(g.description), keywords: `${plainText(g.description)} opgave øvelse`, run: go(`/practice/${g.id}`) });
+  for (const { chapter, formulas } of formulaChapters)
+    for (const f of formulas)
+      cmds.push({ id: `f-${f.id}`, group: 'formulas', title: f.title, detail: f.group, keywords: `${(f.keywords ?? []).join(' ')} ${f.group} ${chapterTitle(chapter)}`, run: go(`/formulas/${f.id}`) });
+  for (const g of exerciseTypes)
+    cmds.push({ id: `g-${g.id}`, group: 'practice', title: g.title, detail: plainText(g.description), keywords: `${plainText(g.description)} ${chapterTitle(g.topic)} opgave øvelse`, run: go(`/practice/${g.id}`) });
+  for (const e of exams)
+    cmds.push({ id: `e-${e.id}`, group: 'practice', title: `Prøve: ${e.title}`, detail: plainText(e.description), keywords: `prøveeksamen eksamen sæt ${plainText(e.description)}`, run: go(`/exam/${e.id}`) });
   cmds.push(
-    { id: 'a-calculator', group: 'actions', title: 'Differentiér et udtryk', keywords: 'beregn afledt funktion regnemaskine lommeregner differentialregning', run: go('/formulas/calculator') },
+    ...calculators.map((c): Command => ({ id: `a-${c.id}`, group: 'actions', title: c.title, keywords: c.keywords, run: go(`/formulas/${c.id}`) })),
     { id: 'a-theme', group: 'actions', title: ui.theme.toggle, keywords: 'tema mørk lys dark light', run: () => (close(), useUi.getState().cycleTheme()) },
     { id: 'a-sidebar', group: 'actions', title: ui.shortcuts.sidebar, keywords: 'sidepanel menu', run: () => (close(), useUi.getState().toggleSidebar()) },
     { id: 'a-help', group: 'actions', title: ui.shortcuts.title, keywords: 'genveje tastatur hjælp', run: () => (close(), useUi.getState().setShortcutsOpen(true)) },
@@ -92,7 +98,9 @@ function PaletteBody() {
   const results = useMemo(() => {
     const scored = commands.map((c) => ({ c, s: score(query, c.title, c.keywords) })).filter((r) => r.s > 0);
     if (query.trim()) scored.sort((a, b) => b.s - a.s);
-    return scored.map((r) => r.c).filter((c) => query.trim() || c.group !== 'sections').slice(0, 40);
+    // Sections and formulas are too many to browse; they appear when the learner searches.
+    if (!query.trim()) return commands.filter((c) => c.group !== 'sections' && c.group !== 'formulas');
+    return scored.map((r) => r.c).slice(0, 40);
   }, [commands, query]);
   const clamped = Math.min(active, Math.max(0, results.length - 1));
   const selected = results[clamped]?.id;

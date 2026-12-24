@@ -3,7 +3,7 @@
  * they can be tested and stored anywhere.
  */
 
-export type AttemptOutcome = 'correct' | 'correct-unverified' | 'approximate' | 'incorrect' | 'undetermined' | 'revealed';
+export type AttemptOutcome = 'correct' | 'correct-unverified' | 'approximate' | 'incomplete' | 'incorrect' | 'undetermined' | 'revealed';
 
 export interface AttemptEvidence {
   readonly outcome: AttemptOutcome;
@@ -40,6 +40,7 @@ export function attemptQuality(e: AttemptEvidence): number | null {
     case 'correct-unverified':
       return Math.max(0.3, 1 - hintPenalty - 0.25 * (e.retries ?? 0));
     case 'approximate':
+    case 'incomplete':
       return 0.5 - hintPenalty / 2;
     case 'incorrect':
     case 'revealed':

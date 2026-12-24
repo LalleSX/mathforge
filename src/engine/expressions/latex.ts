@@ -1,4 +1,5 @@
 import type { Expr } from './expr.ts';
+import { freeSymbols } from './expr.ts';
 import { isNegative, neg as ratNeg, toNumber, rat } from './rational.ts';
 import type { Rational } from './rational.ts';
 
@@ -50,6 +51,14 @@ function wrap(s: string): string {
   return s.includes('\\frac') ? `\\left(${s}\\right)` : `(${s})`;
 }
 
+/** The argument of a named function. An absolute value brings its own delimiters: ln|x| and not ln(|x|). */
+function wrapArgument(arg: Expr, options: LatexOptions): string {
+  if (arg.kind !== 'fn' || arg.name !== 'abs') return wrap(toLatex(arg, options));
+  const s = toLatex(arg.arg, options);
+  // Bars that do not stretch are ordinary symbols, so a sign or a function name after one would be spaced wrongly.
+  return /^[\w(]/.test(s) && !s.includes('\\frac') ? `|${s}|` : `\\left|${s}\\right|`;
+}
+
 export function toLatex(e: Expr, options: LatexOptions = {}): string {
   const sep = options.decimalSeparator ?? '.';
   const L = (n: Expr): string => toLatex(n, options);
@@ -58,14 +67,17 @@ export function toLatex(e: Expr, options: LatexOptions = {}): string {
     case 'num':
       return numLatex(e.value, e.approx, sep);
     case 'const':
-      return e.name === 'pi' ? '\\pi' : '\\mathrm{e}';
+      return e.name === 'pi' ? '\\pi' : `\\mathrm{${e.name}}`;
     case 'sym':
-      return e.name.length > 1 ? `\\mathit{${e.name}}` : e.name;
+      // C_1 prints with a subscript; other long names are set as one word.
+      return /^[a-zA-Z]_\w$/.test(e.name) ? `${e.name[0]}_{${e.name[2]}}` : e.name.length > 1 ? `\\mathit{${e.name}}` : e.name;
     case 'add': {
       let out = '';
       e.terms.forEach((t, i) => {
         const { negative, abs } = splitSign(t);
-        const body = abs.kind === 'add' ? wrap(L(abs)) : L(abs);
+        const text = L(abs);
+        // x − (−2), never x − −2.
+        const body = abs.kind === 'add' || (i > 0 && text.startsWith('-')) ? wrap(text) : text;
         if (i === 0) out += negative ? `-${body}` : body;
         else out += negative ? ` - ${body}` : ` + ${body}`;
       });
@@ -78,7 +90,7 @@ export function toLatex(e: Expr, options: LatexOptions = {}): string {
     case 'fn': {
       if (e.name === 'exp') return e.arg.kind === 'num' && e.arg.value.n === 1n && e.arg.value.d === 1n ? '\\mathrm{e}' : `\\mathrm{e}^{${L(e.arg)}}`;
       if (e.name === 'abs') return `\\left|${L(e.arg)}\\right|`;
-      return `${FN_LATEX[e.name]}${wrap(L(e.arg))}`;
+      return `${FN_LATEX[e.name]}${wrapArgument(e.arg, options)}`;
     }
   }
 }
@@ -88,6 +100,8 @@ function needsParensInProduct(f: Expr): boolean {
   if (f.kind === 'num' && isNegative(f.value)) return true;
   return false;
 }
+
+const isSquareRootOfNumber = (e: Expr): boolean => e.kind === 'pow' && e.base.kind === 'num' && e.exp.kind === 'num' && e.exp.value.n === 1n && e.exp.value.d === 2n;
 
 function mulLatex(factors: readonly Expr[], options: LatexOptions): string {
   const L = (n: Expr): string => toLatex(n, options);
@@ -114,13 +128,17 @@ function mulLatex(factors: readonly Expr[], options: LatexOptions): string {
   const join = (fs: Expr[], leadingNumber: bigint | null): string => {
     const parts: string[] = [];
     if (leadingNumber !== null && (leadingNumber !== 1n || fs.length === 0)) parts.push(leadingNumber.toString());
-    for (const f of fs) {
+    fs.forEach((f, i) => {
       const s = needsParensInProduct(f) ? wrap(L(f)) : L(f);
       const prev = parts[parts.length - 1];
       // Use an explicit dot where juxtaposition would merge digits or symbols, or read ambiguously.
-      if (prev !== undefined && (/^[\d-]/.test(s) || (/\d$/.test(prev) && /^\\frac/.test(s)) || (/[a-zA-Z]$/.test(prev) && /^[a-zA-Z]/.test(s)))) parts.push('\\cdot ');
+      const afterSecondNumber = parts.length > 1 && fs[i - 1]?.kind === 'num';
+      // A space is enough after a command: \pi t.
+      const afterCommand = prev !== undefined && /\\[a-zA-Z]+$/.test(prev) && /^[a-zA-Z]/.test(s);
+      if (afterCommand) parts.push(' ');
+      else if (prev !== undefined && (afterSecondNumber || /^[\d-]/.test(s) || (/\d$/.test(prev) && /^\\frac/.test(s)) || (/[a-zA-Z]$/.test(prev) && /^[a-zA-Z]/.test(s)))) parts.push('\\cdot ');
       parts.push(s);
-    }
+    });
     return parts.join('');
   };
 
@@ -128,14 +146,15 @@ function mulLatex(factors: readonly Expr[], options: LatexOptions): string {
     if (numer.length === 0) return `${sign}${cn}`;
     return sign + join(numer, cn);
   }
-  if (denom.length === 0 && numer.length > 0 && numer.every((f) => f.kind !== 'add')) {
-    // c/d · stuff → \frac{c}{d} stuff  (reads better than \frac{c·stuff}{d} for long factors)
-    const short = numer.length === 1 && (numer[0]!.kind === 'sym' || numer[0]!.kind === 'const');
-    if (!short) return `${sign}\\frac{${cn}}{${cd}}${join(numer, null)}`;
+  if (denom.every((f) => f.kind === 'const') && numer.length > 0 && numer.every((f) => f.kind !== 'add')) {
+    // c/d · stuff → \frac{c}{d} stuff  (reads better than \frac{c·stuff}{d} for long factors), also with π in d
+    const isSymbolTimesConstants = numer.every((f) => f.kind === 'sym' || (f.kind === 'const' && f.name !== 'i')) && numer.filter((f) => f.kind === 'sym').length <= 1;
+    const short = isSymbolTimesConstants || (numer.length === 1 && isSquareRootOfNumber(numer[0]!)) || (denom.length > 0 && numer.every((f) => freeSymbols(f).size === 0));
+    if (!short) return `${sign}\\frac{${cn}}{${join(denom, cd === 1n ? null : cd)}}${join(numer, null)}`;
   }
   // A lone sum in a numerator needs no parentheses: \frac{a + b}{c}.
   const top = numer.length === 1 && numer[0]!.kind === 'add' && cn === 1n ? L(numer[0]!) : join(numer, cn);
-  const bottom = join(denom, cd === 1n ? null : cd) || '1';
+  const bottom = denom.length === 1 && denom[0]!.kind === 'add' && cd === 1n ? L(denom[0]!) : join(denom, cd === 1n ? null : cd) || '1';
   return `${sign}\\frac{${top || '1'}}{${bottom}}`;
 }
 
@@ -153,7 +172,7 @@ function powLatex(base: Expr, exp: Expr, options: LatexOptions): string {
     // Trig powers in the conventional form sin^2(x).
     if (base.kind === 'fn' && v.d === 1n && v.n > 1n && base.name !== 'exp' && base.name !== 'abs') {
       const name = FN_LATEX[base.name];
-      if (name) return `${name}^{${v.n}}${wrap(L(base.arg))}`;
+      if (name) return `${name}^{${v.n}}${wrapArgument(base.arg, options)}`;
     }
   }
   let b = L(base);

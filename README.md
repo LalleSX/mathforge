@@ -12,7 +12,7 @@
 
 ![MathForge’s function lab in dark mode. A mint tangent touches the sine curve at x = 1, and an amber dot marks its slope on the dashed derivative curve.](docs/images/function-lab.png)
 
-MathForge teaches differential calculus through interactive graphs, short exercises and worked solutions. The app and lessons are in **Danish**. Everything runs in your browser, with no account or backend.
+MathForge teaches first-year calculus through interactive graphs, short exercises and worked solutions. Its 30 lessons run from derivatives and complex numbers to differential equations, numerical methods and modelling, and 13 of them repeat the algebra, functions, trigonometry and integrals the rest builds on. The app and lessons are in **Danish**. Everything runs in your browser, with no account or backend.
 
 ## From a graph to a worked answer
 
@@ -22,14 +22,33 @@ MathForge teaches differential calculus through interactive graphs, short exerci
   <img src="docs/images/practice.png" width="32%" alt="Practice accepts the exact fraction 15/2 for a difference quotient.">
 </p>
 
-- **Lær · Learn** — Predict what happens as two points on a curve move closer together. Then try it on the graph and see the secant approach the tangent.
-- **Formler · Formulas** — Search 14 formulas or enter a function. The calculator explains each differentiation rule and links to exercises that use it.
-- **Øv · Practice** — Find derivatives, evaluate them at a point, write tangent equations and calculate difference quotients. Check intermediate steps, ask for a hint or share the URL to give someone the same problem.
-- **Fremskridt · Progress** — See which skills are due for review. Your study history stays in this browser and you can export it as JSON.
+<p align="center">
+  <img src="docs/images/exam.png" width="32%" alt="The result of a mock exam: 7 of 8 points, with the points for each topic.">
+  <img src="docs/images/integral-calculator.png" width="32%" alt="The integral calculator finds an antiderivative of 3x² − 2/x and the exact integral from 1 to 2.">
+  <img src="docs/images/unit-circle.png" width="32%" alt="The unit circle with a draggable point, and the sine and cosine curves it draws below.">
+</p>
 
-### How does MathForge check your work?
+- **Lær · Learn** — Predict what happens as two points on a curve move closer together. Then try it on the graph and see the secant approach the tangent.
+- **Formler · Formulas** — Search 109 formulas in 14 chapters or enter a function. One calculator differentiates it and explains each rule. Another integrates it, shows the steps and checks the result by differentiating.
+- **Øv · Practice** — Choose from 44 kinds of exercise, including tangent equations, complex equations, Taylor polynomials, integrals and differential equations. Check intermediate steps, ask for a hint or share the URL to give someone the same problem.
+- **Prøveeksamen · Mock exam** — Take a timed exam. Every set has a number, so you can repeat it or share it. Afterwards you see your answers, the solutions and the mistakes MathForge recognised.
+- **Fremskridt · Progress** — See which skills are due for review. Your study history stays in this browser. You can export it as JSON and import it in another one.
+
+## Figures you can move
+
+<p align="center">
+  <img src="docs/images/slope-field.png" width="32%" alt="A slope field for y′ = x − y with the solution curve through the point (0, 2).">
+  <img src="docs/images/complex-roots.png" width="32%" alt="The four solutions of z⁴ = −4 form a square in the complex plane.">
+  <img src="docs/images/oscillator.png" width="32%" alt="Two complex roots of a characteristic equation above the damped oscillation they describe.">
+</p>
+
+Drag the starting point through a slope field and the solution curve follows. Move *w* around the complex plane and watch the solutions of *zⁿ = w* turn with it. Add damping to an oscillator and see its two characteristic roots meet on the real axis just as the oscillation stops.
+
+## How does MathForge check your work?
 
 Suppose the expected derivative is `2(x + 1)` and you enter `2x + 2`. MathForge can prove the difference is zero. When it can only check sample points, it labels the result as numerical. To mark an expression wrong, it needs a point where the two answers disagree.
+
+A differential equation can have many correct answers. MathForge therefore substitutes your function into the equation instead of comparing it with a model answer, so you can name the constants as you like.
 
 [Read how the checker works and where it has limits →](docs/mathematics-engine.md)
 

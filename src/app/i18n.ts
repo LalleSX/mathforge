@@ -1,3 +1,5 @@
+import type { ConversionErrorCode } from '@/engine/expressions/mathjson.ts';
+
 /**
  * Interface strings. Danish is the default and only locale for now; a new
  * locale is another object of type `UiStrings`, selected in `ui` below.
@@ -10,6 +12,7 @@ const da = {
     dashboard: 'Oversigt',
     learn: 'Lær',
     practice: 'Øv',
+    exam: 'Prøveeksamen',
     explore: 'Udforsk',
     formulas: 'Formler',
     progress: 'Fremskridt',
@@ -34,13 +37,16 @@ const da = {
     hint: 'Næste hint',
     next: 'Ny opgave',
     solution: 'Vis løsning',
-    goto: 'Gå til side: o oversigt, l lær, ø øv, u udforsk, f formler, p fremskridt',
+    goto: 'Gå til side: o oversigt, l lær, ø øv, e prøveeksamen, u udforsk, f formler, p fremskridt',
     close: 'Luk',
   },
   status: {
     correct: 'Korrekt',
     correctUnverified: 'Korrekt (numerisk kontrolleret)',
     approximate: 'Korrekt afrundet, men ikke eksakt',
+    exactDecimal: 'Rigtig værdi, men skriv den uden decimaltal',
+    notExact: 'Ikke skrevet eksakt',
+    incomplete: 'På rette vej, men ikke færdig',
     incorrect: 'Ikke korrekt',
     undetermined: 'Kunne ikke afgøres',
     revealed: 'Løsning vist',
@@ -58,14 +64,44 @@ const da = {
 export type UiStrings = typeof da;
 export const ui: UiStrings = da;
 
-/** Danish number formatting with decimal comma. */
-export function formatNumber(x: number, digits = 4): string {
+const INEQUALITY = 'Et ulighedstegn kan ikke bruges her.';
+/** Signs that the parser recognises but that cannot stand in an expression. */
+const UNSUPPORTED: Readonly<Record<string, string>> = {
+  Colon: 'Brug en brøkstreg eller / i stedet for kolon.',
+  Degrees: 'Gradtegnet kan ikke læses. Skriv vinklen i radianer, eller udelad tegnet, når svaret skal være i grader.',
+  Factorial: 'Udråbstegnet kan kun stå efter et helt tal fra 0 til 20, som i 3!.',
+  Less: INEQUALITY,
+  LessEqual: INEQUALITY,
+  Greater: INEQUALITY,
+  GreaterEqual: INEQUALITY,
+};
+
+/** Why typed mathematics could not be read, where the reason is the same in every field. */
+export function readingError(error: ConversionErrorCode, detail: string): string {
+  switch (error) {
+    case 'unsupported-function':
+      return UNSUPPORTED[detail] ?? `Funktionen „${detail}“ understøttes ikke.`;
+    case 'mixed-number':
+      return `„${detail}“ kan læses både som en sum og som et produkt. Skriv tallet som én brøk, eller sæt et gangetegn.`;
+    case 'plus-minus':
+      return '± står for to tal. Skriv dem hver for sig.';
+    case 'inverse-notation':
+      return `„${detail}⁻¹“ kan læses både som arc${detail} og som 1/${detail}. Skriv arc${detail}, eller brug en brøk.`;
+    case 'function-argument':
+      return `Det er uklart, hvad „${detail}“ skal bruges på. Sæt parenteser, for eksempel ${detail}(2x) eller ${detail}(2)·x.`;
+    default:
+      return 'Udtrykket kunne ikke læses. Tjek parenteser, brøker og operatorer.';
+  }
+}
+
+/** Danish number formatting with decimal comma. `fixed` keeps zeros at the end, so that 0,99999 with three digits becomes 1,00. */
+export function formatNumber(x: number, digits = 4, fixed = false): string {
   if (!Number.isFinite(x)) return '–';
   const magnitude = Math.abs(x);
-  return (x || 0).toLocaleString('da-DK', {
-    maximumSignificantDigits: digits,
-    notation: magnitude >= 1e9 || (magnitude > 0 && magnitude < 1e-6) ? 'scientific' : 'standard',
-  });
+  const scientific = magnitude >= 1e9 || (magnitude > 0 && magnitude < 1e-6);
+  const text = (x || 0).toLocaleString('da-DK', { minimumSignificantDigits: fixed ? digits : 1, maximumSignificantDigits: digits, notation: scientific ? 'scientific' : 'standard' });
+  // 6,2·10⁻⁷ rather than the calculator's 6,2E-7.
+  return scientific ? text.replace(/E([-−]?)(\d+)$/, (_, sign: string, n: string) => `·10${sign ? '⁻' : ''}${[...n].map((d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(d)]).join('')}`) : text;
 }
 
 /** Fixed decimals with decimal comma. */

@@ -1,5 +1,5 @@
 import type { Expr } from './expr.ts';
-import { add, fn, mul, num, pow, ratNum } from './expr.ts';
+import { add, exprEquals, fn, mul, num, pow, ratNum } from './expr.ts';
 import type { Rational } from './rational.ts';
 import { ONE, ZERO, add as radd, canExpandPower, exactRationalPower, isInteger, isZero, mul as rmul, powInt, ratToString, isOne } from './rational.ts';
 
@@ -15,11 +15,17 @@ export function simplify(e: Expr): Expr {
   let current = e;
   for (let i = 0; i < 6; i++) {
     const next = step(current);
-    if (exprKey(next) === exprKey(current)) return next;
+    if (exprEquals(next, current)) {
+      finished.add(next);
+      return next;
+    }
     current = next;
   }
   return current;
 }
+
+/** Expressions that simplification leaves as they are. They are often parts of the next one, which then need no second look. */
+const finished = new WeakSet<Expr>();
 
 /** A structural key used for sorting and for collecting like terms. */
 export function exprKey(e: Expr): string {
@@ -42,6 +48,7 @@ export function exprKey(e: Expr): string {
 }
 
 function step(e: Expr): Expr {
+  if (finished.has(e)) return e;
   switch (e.kind) {
     case 'num':
     case 'const':
@@ -186,6 +193,11 @@ function simplifyPow(base: Expr, exp: Expr): Expr {
   if (exp.kind === 'num') {
     if (isZero(exp.value)) return base.kind === 'num' && isZero(base.value) ? pow(base, exp) : num(1);
     if (isOne(exp.value)) return base;
+    // i^n cycles through 1, i, −1, −i.
+    if (base.kind === 'const' && base.name === 'i' && isInteger(exp.value)) {
+      const k = Number(((exp.value.n % 4n) + 4n) % 4n);
+      return k === 0 ? num(1) : k === 1 ? base : k === 2 ? num(-1) : mul(num(-1), base);
+    }
     if (base.kind === 'num' && isInteger(exp.value)) {
       if ((isZero(base.value) && exp.value.n < 0n) || !canExpandPower(base.value, exp.value.n)) return pow(base, exp);
       return ratNum(powInt(base.value, exp.value.n));

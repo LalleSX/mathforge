@@ -9,7 +9,7 @@ import { add, constant, div, fn, mul, neg, numberLiteral, pow, ratNum, sym } fro
  *
  * Multiplication may be implicit. `-x^2` means `-(x^2)`. Powers associate to the
  * right. Function calls need parentheses. Single letters are variables;
- * `pi` and `e` are constants. Learner input goes through the LaTeX parser instead.
+ * `pi`, `e` and `i` are constants. Learner input goes through the LaTeX parser instead.
  */
 
 const FUNCTIONS: Record<string, FnName | 'sqrt' | 'log'> = {
@@ -166,7 +166,7 @@ export function parseText(src: string): Expr {
     if (t.t === 'id') {
       pos++;
       if (t.v === 'pi') return constant('pi');
-      if (t.v === 'e') return constant('e');
+      if (t.v === 'e' || t.v === 'i') return constant(t.v);
       const f = FUNCTIONS[t.v];
       if (f) {
         expectOp('(');

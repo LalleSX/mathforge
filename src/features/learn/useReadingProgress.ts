@@ -6,10 +6,9 @@ import type { Lesson } from '@/types/content.ts';
 const SEEN_AFTER_MS = 6000;
 
 /** Only credit uninterrupted reading time in the visible part of the lesson. */
-export function useReadingProgress(lesson: Lesson | undefined): string | undefined {
+export function useReadingProgress(lesson: Lesson): string | undefined {
   const [active, setActive] = useState<string>();
   useEffect(() => {
-    if (!lesson) return;
     const visible = new Set<string>();
     const timers = new Map<string, ReturnType<typeof setTimeout>>();
     const start = (id: string): void => {

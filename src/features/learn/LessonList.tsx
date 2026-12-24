@@ -1,11 +1,13 @@
 import { Icon } from '@/components/Icon.tsx';
+import { chapterById } from '@/content/index.ts';
 import type { LessonProgressRow } from '@/storage/db.ts';
 import type { Lesson } from '@/types/content.ts';
 
 export function LessonList({ lessons, progress }: { lessons: readonly Lesson[]; progress: readonly LessonProgressRow[] }) {
   return (
     <ol className="@container divide-y divide-line">
-      {lessons.map((lesson, i) => {
+      {lessons.map((lesson) => {
+        const chapter = chapterById.get(lesson.chapter)!;
         const row = progress.find((p) => p.lessonId === lesson.id);
         const seen = row?.sectionsSeen.length ?? 0;
         const total = lesson.sections.length;
@@ -13,8 +15,8 @@ export function LessonList({ lessons, progress }: { lessons: readonly Lesson[]; 
         return (
           <li key={lesson.id}>
             <a href={`#/learn/${lesson.id}`} className="group flex items-center gap-3 py-4 hover:text-tangent @md:gap-4">
-              <span aria-hidden="true" className={`grid size-10 shrink-0 place-items-center rounded-lg border font-medium tabular-nums ${row?.completed ? 'border-tangent/30 bg-tangent/10 text-tangent' : 'border-line bg-panel text-ink-muted group-hover:text-tangent'}`}>
-                {row?.completed ? <Icon name="check" /> : String(i + 1).padStart(2, '0')}
+              <span aria-hidden="true" className={`grid size-10 shrink-0 place-items-center rounded-lg border text-sm font-medium tabular-nums ${row?.completed ? 'border-tangent/30 bg-tangent/10 text-tangent' : 'border-line bg-panel text-ink-muted group-hover:text-tangent'}`}>
+                {row?.completed ? <Icon name="check" /> : `${chapter.number}.${chapter.lessons.indexOf(lesson.id) + 1}`}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[0.95rem] font-medium">{lesson.title}</span>

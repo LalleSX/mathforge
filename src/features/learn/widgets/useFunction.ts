@@ -13,6 +13,8 @@ export interface AnalysedFunction {
   readonly f: CompiledFn;
   readonly df: CompiledFn;
   readonly latex: string;
+  /** f as the content writes it. Simplifying x/x to 1 would hide that it is undefined at 0. */
+  readonly written: string;
   readonly derivativeLatex: string;
 }
 
@@ -27,6 +29,7 @@ export function analyse(src: string): AnalysedFunction {
     f,
     df: restrictToDomain(compile(derivativeExpr), f),
     latex: toLatex(simplify(expr), { decimalSeparator: ',' }),
+    written: toLatex(expr, { decimalSeparator: ',' }),
     derivativeLatex: toLatex(derivativeExpr, { decimalSeparator: ',' }),
   };
 }

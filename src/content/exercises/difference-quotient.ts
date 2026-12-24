@@ -3,19 +3,14 @@ import { simplify } from '@/engine/expressions/simplify.ts';
 import { createRng } from '@/engine/generation/random.ts';
 import type { ExerciseGenerator } from '@/engine/generation/types.ts';
 import { checkEquivalence } from '@/engine/validation/equivalence.ts';
+import { exerciseType } from './catalog.ts';
 import { L, MISTAKE_TEXT } from './derivative-text.ts';
 
 const t = String.raw;
 
 /** Practise the ratio of two increments before moving on to the limit. */
 export const differenceQuotientGenerator: ExerciseGenerator = {
-  id: 'difference-quotient',
-  title: 'Differenskvotient',
-  description: 'Bestem sekantens hældning ud fra to punkter på grafen.',
-  topic: 'differential-calculus',
-  skills: ['diff.concept'],
-  difficulties: [1, 2, 3],
-  levels: { 1: 'Hele tilvækster', 2: 'Brøker og fortegn', 3: 'Rationale funktioner' },
+  ...exerciseType('difference-quotient'),
   generate(seed, difficulty) {
     const rng = createRng(seed);
     const reciprocal = difficulty === 3;
@@ -36,16 +31,13 @@ export const differenceQuotientGenerator: ExerciseGenerator = {
       { id: 'differenceNoDivision', expr: dy },
       { id: 'differenceReversed', expr: neg(expected) },
     ].filter((m) => checkEquivalence(expected, m.expr).result.verdict === 'different');
-    const answerLabel = t`\frac{\Delta y}{\Delta x} =`;
-    const answerLatex = `${answerLabel} ${L(simplify(expected))}`;
+    const label = t`\frac{\Delta y}{\Delta x} =`;
+    const latex = `${label} ${L(simplify(expected))}`;
     return {
       key: { generator: 'difference-quotient', seed, difficulty },
       prompt: 'Bestem differenskvotienten eksakt for den angivne tilvækst $h$.',
       given: t`{f(x) = ${L(simplify(f))}},\allowbreak\quad{x_0 = ${L(x0)},\quad h = ${L(h)}}`,
-      answerLabel,
-      answerName: 'Differenskvotienten for den angivne tilvækst',
-      answer: { kind: 'number', expected, exact: true, mistakes },
-      answerLatex,
+      answers: [{ kind: 'number', label, name: 'Differenskvotienten for den angivne tilvækst', latex, expected, exact: true, mistakes }],
       hints: [
         'Du skal finde hældningen af sekanten gennem to punkter på grafen.',
         t`Brug $\frac{f(x_0+h)-f(x_0)}{h}$. Hold samme rækkefølge i tæller og nævner.`,
@@ -55,7 +47,7 @@ export const differenceQuotientGenerator: ExerciseGenerator = {
         { title: 'Find den anden førstekoordinat', latex: `x_0+h = ${L(add(x0, h))} = ${L(x1)}` },
         { title: 'Beregn funktionsværdierne', latex: t`f(${L(x0)}) = ${L(simplify(y0))},\quad f(${L(x1)}) = ${L(simplify(y1))}` },
         { title: 'Beregn ændringen i funktionsværdien', latex: t`\Delta y = f(${L(x1)}) - f(${L(x0)}) = ${L(simplify(dy))}` },
-        { title: 'Dividér med tilvæksten $h$', latex: t`${answerLabel} \frac{${L(simplify(dy))}}{${L(h)}} = ${L(simplify(expected))}` },
+        { title: 'Dividér med tilvæksten $h$', latex: t`${label} \frac{${L(simplify(dy))}}{${L(h)}} = ${L(simplify(expected))}` },
       ],
       skills: ['diff.concept'],
       mistakeExplanations: Object.fromEntries(mistakes.map((m) => [m.id, MISTAKE_TEXT[m.id]!])),

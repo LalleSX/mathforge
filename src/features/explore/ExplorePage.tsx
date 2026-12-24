@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { formatNumber } from '@/app/i18n.ts';
+import { formatNumber, readingError } from '@/app/i18n.ts';
 import { Button } from '@/components/Button.tsx';
 import { Icon } from '@/components/Icon.tsx';
 import { MathInput } from '@/components/MathInput.tsx';
@@ -12,19 +12,26 @@ import { compile, hasNonFiniteConstant, restrictToDomain } from '@/engine/expres
 import type { Expr } from '@/engine/expressions/expr.ts';
 import { freeSymbols } from '@/engine/expressions/expr.ts';
 import { toLatex } from '@/engine/expressions/latex.ts';
+import type { ConversionErrorCode } from '@/engine/expressions/mathjson.ts';
+import { evaluateTaylor, taylorCoefficients } from '@/engine/numerics/jet.ts';
 import type { Frame, Viewport } from '@/engine/visualization/viewport.ts';
 import { equalAspect, includePoint, zoomAt } from '@/engine/visualization/viewport.ts';
 import { NumberField } from '@/features/learn/widgets/NumberField.tsx';
+import { SliderField } from '@/features/learn/widgets/SliderField.tsx';
 import { useActiveTime } from '@/hooks/useActiveTime.ts';
 import { useLatexParser } from '@/hooks/useLatexParser.ts';
 import { texLine, texNumber, texRelation } from '@/lib/texNumber.ts';
+import { texPolynomial } from '@/lib/texPolynomial.ts';
 import { AxisControls } from './AxisControls.tsx';
+import type { Bounds } from './IntegralOverlay.tsx';
+import { IntegralOverlay, useRegion } from './IntegralOverlay.tsx';
 
 const PARAMS = ['a', 'b', 'c'] as const;
 type Param = (typeof PARAMS)[number];
 const SERIES = ['var(--mf-fn)', 'var(--mf-series-2)', 'var(--mf-series-3)', 'var(--mf-series-4)', 'var(--mf-series-5)'];
 const DEFAULT_VIEW: Viewport = { xMin: -6, xMax: 6, yMin: -4, yMax: 4 };
 const MAX_FUNCTIONS = 5;
+const MAX_ORDER = 12;
 
 interface Entry {
   id: number;
@@ -33,6 +40,29 @@ interface Entry {
 }
 
 type Parsed = { ok: true; expr: Expr; dExpr: Expr | null } | { ok: false; message: string };
+
+/** The functions are read while they are typed, so an unfinished one is no error yet. */
+function readingProblem(error: ConversionErrorCode, detail: string): string {
+  switch (error) {
+    case 'empty':
+      return '';
+    case 'syntax':
+    case 'not-an-expression':
+      return 'Udtrykket kan ikke læses endnu.';
+    case 'unknown-symbol':
+      return `Ukendt symbol „${detail}“. Brug x og parametrene a, b, c.`;
+    default:
+      return readingError(error, detail);
+  }
+}
+
+/** The Taylor polynomial of e at x₀, or null when there is none. */
+function useTaylor(e: Expr | null, x0: number, order: number, params: Readonly<Record<Param, number>>) {
+  return useMemo(() => {
+    const coefficients = e && taylorCoefficients(e, x0, order, params);
+    return coefficients && { coefficients, fn: (x: number) => evaluateTaylor(coefficients, x0, x) };
+  }, [e, x0, order, params]);
+}
 
 export function ExplorePage() {
   useActiveTime('explore');
@@ -48,16 +78,18 @@ export function ExplorePage() {
   const [frame, setFrame] = useState<Frame | null>(null);
   const [x0, setX0] = useState(1);
   const [h, setH] = useState(1);
-  const [show, setShow] = useState({ derivative: true, tangent: true, secant: false });
+  const [show, setShow] = useState({ derivative: true, tangent: true, secant: false, taylor: false, integral: false });
+  const [bounds, setBounds] = useState<Bounds>({ from: 0, to: 2 });
+  const [order, setOrder] = useState(2);
 
   // Parse each function once per edit; derivatives are symbolic.
   const parsed = useMemo(() => {
     const out = new Map<number, Parsed>();
     if (!parser) return out;
     for (const e of entries) {
-      const r = parser.parse(e.latex, ['x', ...PARAMS]);
+      const r = parser.parse(e.latex, { variables: ['x', ...PARAMS] });
       if (!r.ok) {
-        out.set(e.id, { ok: false, message: r.error === 'empty' ? '' : r.error === 'unknown-symbol' ? `Ukendt symbol „${r.detail}“. Brug x og parametrene a, b, c.` : r.error === 'unsupported-function' ? `Funktionen „${r.detail}“ understøttes ikke.` : 'Udtrykket kan ikke læses endnu.' });
+        out.set(e.id, { ok: false, message: readingProblem(r.error, r.detail) });
         continue;
       }
       let dExpr: Expr | null;
@@ -108,6 +140,10 @@ export function ExplorePage() {
   const expandedView = secantDefined ? includePoint(pointView, x0 + h, y1) : pointView;
   const activeIndex = entries.findIndex((e) => e.id === active);
   const activeColor = SERIES[Math.max(0, activeIndex) % SERIES.length]!;
+
+  const taylor = useTaylor(show.taylor && activeFn && activeParsed?.ok ? activeParsed.expr : null, x0, order, params);
+
+  const region = useRegion(show.integral && activeFn ? activeFn.f : null, bounds);
 
   const zoom = (factor: number): void => setView((v) => zoomAt(v, v.xMin + (v.xMax - v.xMin) / 2, v.yMin + (v.yMax - v.yMin) / 2, factor));
   const toggle = (k: keyof typeof show) => (e: React.ChangeEvent<HTMLInputElement>) => setShow((s) => ({ ...s, [k]: e.target.checked }));
@@ -223,6 +259,17 @@ export function ExplorePage() {
               </div>
             </section>
           )}
+          {region && (
+            <section aria-labelledby="bounds-h">
+              <h2 id="bounds-h" className="font-medium">Grænser for integralet</h2>
+              <div className="mt-3 grid grid-cols-2 items-start gap-3">
+                <NumberField name="Nedre grænse x₁" label={<Tex latex="x_1" />} value={bounds.from} onChange={(from) => setBounds({ ...bounds, from })}
+                  validate={(v) => v >= bounds.to ? 'Vælg et tal under x₂.' : undefined} />
+                <NumberField name="Øvre grænse x₂" label={<Tex latex="x_2" />} value={bounds.to} onChange={(to) => setBounds({ ...bounds, to })}
+                  validate={(v) => v <= bounds.from ? 'Vælg et tal over x₁.' : undefined} />
+              </div>
+            </section>
+          )}
           <AxisControls view={view} onChange={setView} />
         </div>
 
@@ -243,7 +290,9 @@ export function ExplorePage() {
               </>
             )}
             {activeFn && show.tangent && Number.isFinite(slope) && <InfiniteLine x0={x0} y0={y0} slope={slope} color="var(--mf-tangent)" />}
+            {taylor && <Curve fn={taylor.fn} color="var(--mf-delta)" width={2} />}
             {activeFn && show.derivative && Number.isFinite(slope) && <Dot x={x0} y={slope} color="var(--mf-deriv)" />}
+            {activeFn && region && <IntegralOverlay f={activeFn.f} region={region} bounds={bounds} onChange={setBounds} color={activeColor} />}
             {activeFn && <XHandle x={x0} y={y0} onChange={(x) => setX0(Number(x.toPrecision(10)))} color={show.tangent ? 'var(--mf-tangent)' : activeColor} label="Punktet x₀ på den valgte funktion" />}
           </Plot>
           <div className="mt-2 flex flex-wrap items-center gap-1" role="group" aria-label="Grafudsnit">
@@ -287,7 +336,20 @@ export function ExplorePage() {
                     <input type="checkbox" checked={show.secant} onChange={toggle('secant')} className="size-4 accent-[var(--mf-secant)]" />
                     Sekant
                   </label>
+                  <label className="flex min-h-8 items-center gap-2 text-delta">
+                    <input type="checkbox" checked={show.taylor} onChange={toggle('taylor')} className="size-4 accent-[var(--mf-delta)]" />
+                    Taylorpolynomium
+                  </label>
+                  <label className="flex min-h-8 items-center gap-2">
+                    <input type="checkbox" checked={show.integral} onChange={toggle('integral')} className="size-4 accent-[var(--mf-ink)]" />
+                    Integral
+                  </label>
                 </fieldset>
+                {show.taylor && (
+                  <div className="mt-2 max-w-sm text-sm">
+                    <SliderField label={<>Orden <Tex latex="n" /></>} name="Taylorpolynomiets orden" value={order} onChange={setOrder} min={0} max={MAX_ORDER} step={1} color="var(--mf-delta)" />
+                  </div>
+                )}
                 <div className="mt-2 flex flex-wrap gap-x-6 gap-y-2 rounded-lg bg-panel px-4 py-3 text-sm">
                   <Tex latex={`f(${texNumber(x0, 6)}) ${texRelation(y0)} ${texNumber(y0)}`} />
                   {!activeFn.df && <span className="text-warn">Den afledte kan ikke beregnes her.</span>}
@@ -302,6 +364,17 @@ export function ExplorePage() {
                   {show.tangent && Number.isFinite(slope) && (
                     <Tex className="text-tangent" latex={texLine(slope, y0 - slope * x0)} />
                   )}
+                  {show.taylor && (
+                    <div className="max-w-full overflow-x-auto text-delta">
+                      {taylor ? <Tex latex={`T_{${order}}(x) ${texPolynomial(taylor.coefficients, x0)}`} /> : <span className="text-warn">Funktionen har ikke noget Taylorpolynomium her.</span>}
+                    </div>
+                  )}
+                  {region && (region.converged ? (
+                    <span className="flex flex-wrap items-baseline gap-x-4">
+                      <Tex latex={`\\int_{${texNumber(bounds.from)}}^{${texNumber(bounds.to)}} f(x)\\,\\mathrm{d}x \\approx ${texNumber(region.above - region.below, 6)}`} />
+                      {region.above > 0 && region.below > 0 && <span className="text-ink-muted">Areal <Tex latex={`\\approx ${texNumber(region.above + region.below, 6)}`} /></span>}
+                    </span>
+                  ) : <span className="text-warn">Integralet kan ikke beregnes mellem disse grænser.</span>)}
                   {show.secant && (
                     <Tex className="text-secant" latex={`\\frac{\\Delta y}{\\Delta x} ${texRelation(secantSlope, 6)} ${texNumber(secantSlope, 6)}`} />
                   )}

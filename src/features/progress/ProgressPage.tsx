@@ -1,32 +1,60 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { formatDate, formatDuration, ui } from '@/app/i18n.ts';
 import { href } from '@/app/router.ts';
 import { Button } from '@/components/Button.tsx';
 import { Dialog } from '@/components/Dialog.tsx';
 import { Icon } from '@/components/Icon.tsx';
 import { RichText } from '@/components/RichText.tsx';
-import { generatorById } from '@/content/index.ts';
-import { MISTAKE_TEXT } from '@/content/exercises/derivative-text.ts';
+import { mistakeText } from '@/content/exercises/index.ts';
+import { availableChapters, exerciseTypeById } from '@/content/index.ts';
+import { recommend } from '@/engine/assessment/recommend.ts';
 import { OutcomeIcon } from '@/features/practice/OutcomeIcon.tsx';
 import { useNow } from '@/hooks/useNow.ts';
 import { dailyActivity, localDay } from '@/storage/activity.ts';
+import type { Backup } from '@/storage/backup.ts';
+import { parseBackup } from '@/storage/backup.ts';
 import type { ActivityRow, AttemptRow } from '@/storage/db.ts';
-import { exportData, resetAllData } from '@/storage/progress.ts';
+import { exportData, resetAllData, restoreBackup } from '@/storage/progress.ts';
 import { ActivityChart } from './ActivityChart.tsx';
-import { HISTORY_LIMIT, useProgressData } from './data.ts';
+import { currentChapter, HISTORY_LIMIT, lessonInfos, useProgressData } from './data.ts';
 import { KnowledgeMap } from './KnowledgeMap.tsx';
-import { SkillTable } from './SkillTable.tsx';
+import { SkillChapters } from './SkillTable.tsx';
 
 const KIND_TEXT: Record<ActivityRow['kind'], string> = {
   learn: 'Lær',
   practice: 'Øv',
+  exam: 'Prøver',
   explore: 'Udforsk',
   formulas: 'Formler',
 };
 
+const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
 function DataControls() {
   const [dialog, setDialog] = useState<'closed' | 'open' | 'deleting' | 'error'>('closed');
   const [message, setMessage] = useState('');
+  const [backup, setBackup] = useState<Backup | null>(null);
+  const [restoring, setRestoring] = useState<'idle' | 'busy' | 'error'>('idle');
+  const fileRef = useRef<HTMLInputElement>(null);
+  const choose = async (file: File | undefined): Promise<void> => {
+    if (!file) return;
+    setMessage('');
+    const parsed = await file.text().then(parseBackup, () => null);
+    if (!parsed) return setMessage(`„${file.name}“ er ikke en gyldig eksport fra MathForge. Dine data er ikke ændret.`);
+    setRestoring('idle');
+    setBackup(parsed);
+  };
+  const restore = async (): Promise<void> => {
+    if (!backup) return;
+    setRestoring('busy');
+    try {
+      await restoreBackup(backup);
+      setBackup(null);
+      setMessage('Dine læringsdata er indlæst fra filen.');
+    } catch {
+      setRestoring('error');
+    }
+  };
   const download = async (): Promise<void> => {
     setMessage('');
     try {
@@ -55,9 +83,31 @@ function DataControls() {
     <div data-print-hide>
       <div className="flex flex-wrap gap-2">
         <Button icon="download" onClick={() => void download()}>Eksportér data</Button>
+        <Button icon="upload" onClick={() => fileRef.current?.click()}>Importér data</Button>
+        <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" aria-label="Fil med eksporterede data"
+          onChange={(e) => {
+            void choose(e.target.files?.[0]);
+            e.target.value = ''; // the same file can be chosen again
+          }} />
         <Button icon="trash" variant="ghost" onClick={() => setDialog('open')}>Nulstil</Button>
       </div>
       <p role="status" className="mt-2 text-sm text-ink-muted empty:hidden">{message}</p>
+      <Dialog open={backup !== null} onClose={() => { if (restoring !== 'busy') setBackup(null); }} label="Importér data">
+        <div className="max-w-md p-5 sm:p-6">
+          <h2 className="section-title">Erstat dine data?</h2>
+          <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+            Filen indeholder {plural(backup?.attempts.length ?? 0, 'forsøg', 'forsøg')}, {plural(backup?.lessons.length ?? 0, 'påbegyndt lektion', 'påbegyndte lektioner')} og {plural(backup?.bookmarks.length ?? 0, 'bogmærke', 'bogmærker')}.
+            Den erstatter alt, hvad der er gemt i denne browser. Eksportér først, hvis du vil beholde de nuværende data.
+          </p>
+          {restoring === 'error' && <p role="alert" className="mt-3 text-sm text-bad">Kunne ikke indlæse filen. Dine nuværende data er bevaret.</p>}
+          <div className="mt-6 flex flex-wrap justify-end gap-2">
+            <Button disabled={restoring === 'busy'} onClick={() => setBackup(null)}>Annullér</Button>
+            <Button variant="primary" disabled={restoring === 'busy'} onClick={() => void restore()}>
+              {restoring === 'busy' ? 'Indlæser …' : 'Erstat mine data'}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
       <Dialog open={dialog !== 'closed'} onClose={() => { if (dialog !== 'deleting') setDialog('closed'); }} label="Nulstil alle data">
         <div className="max-w-md p-5 sm:p-6">
           <h2 className="section-title">Nulstil alle data?</h2>
@@ -90,7 +140,7 @@ function ActivitySummary({ activity, now }: { activity: readonly ActivityRow[]; 
       <p className="mt-1 mb-4 text-2xl font-medium tracking-tight tabular-nums">{formatDuration(total)}</p>
       <ActivityChart data={dailyActivity(activity, 30, now)} />
       {total > 0 && (
-        <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-4 text-sm @md:grid-cols-4">
+        <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-4 text-sm @md:grid-cols-5">
           {(Object.keys(KIND_TEXT) as ActivityRow['kind'][]).map((k) => (
             <div key={k}>
               <dt className="text-xs text-ink-muted">{KIND_TEXT[k]}</dt>
@@ -119,8 +169,8 @@ function RecentExercises({ attempts }: { attempts: readonly AttemptRow[] }) {
             <li key={a.id} className="flex items-center gap-3 border-t border-line py-2.5 text-sm">
               <OutcomeIcon outcome={a.outcome} />
               <a href={href(`/practice/${a.generator}`, { d: a.difficulty, seed: a.seed, mode: 'fixed' })} className="min-w-0 flex-1 hover:text-tangent" title="Åbn samme opgave igen">
-                {generatorById.get(a.generator)?.title ?? a.generator}
-                <span className="mt-0.5 block text-xs text-ink-muted">Niveau {a.difficulty}{a.context === 'lesson' && ' · I lektion'}</span>
+                {exerciseTypeById.get(a.generator)?.title ?? a.generator}
+                <span className="mt-0.5 block text-xs text-ink-muted">Niveau {a.difficulty}{a.context === 'lesson' ? ' · I lektion' : a.context === 'exam' && ' · I prøve'}</span>
               </a>
               <span className="shrink-0 text-xs text-ink-faint tabular-nums">{formatDate(a.at)}</span>
             </li>
@@ -148,6 +198,7 @@ export function ProgressPage() {
 
   const mistakes = new Map<string, number>();
   for (const a of data.attempts) if (a.mistakeId) mistakes.set(a.mistakeId, (mistakes.get(a.mistakeId) ?? 0) + 1);
+  const chapter = currentChapter(recommend(lessonInfos, data.lessonState, data.mastery, now), data.mastery);
   const topMistakes = [...mistakes].sort((a, b) => b[1] - a[1]).slice(0, 5);
   return (
     <div className="page @container">
@@ -166,7 +217,7 @@ export function ProgressPage() {
             <p className="mt-2 mb-4 max-w-[68ch] text-sm leading-relaxed text-ink-muted">
               Vælg en færdighed for at øve den. Dine nyeste forsøg tæller mest. Et sikkert svar er rigtigt i første forsøg med højst lidt hjælp.
             </p>
-            <SkillTable mastery={data.mastery} now={now} detailed />
+            <SkillChapters chapters={availableChapters} openChapter={chapter.id} mastery={data.mastery} now={now} detailed />
           </section>
           <section aria-labelledby="mistakes-h" className="mt-8">
             <h2 id="mistakes-h" className="section-title">Typiske fejl</h2>
@@ -177,7 +228,7 @@ export function ProgressPage() {
                 {topMistakes.map(([id, n]) => (
                   <li key={id} className="flex gap-4 border-t border-line py-3 text-sm">
                     <span className="shrink-0 text-ink-muted tabular-nums">{n}×</span>
-                    <RichText className="min-w-0 flex-1" text={MISTAKE_TEXT[id] ?? id} />
+                    <RichText className="min-w-0 flex-1" text={mistakeText[id] ?? id} />
                   </li>
                 ))}
               </ul>

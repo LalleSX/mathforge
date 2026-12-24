@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { formatDate, ui } from '@/app/i18n.ts';
 import { href, navigate } from '@/app/router.ts';
-import { Button } from '@/components/Button.tsx';
+import { ChapterFilter } from '@/components/ChapterFilter.tsx';
+import { CopyLink } from '@/components/CopyLink.tsx';
 import { Icon } from '@/components/Icon.tsx';
 import { RichText } from '@/components/RichText.tsx';
-import { generatorById, generators, practiceForSkill, skillById } from '@/content/index.ts';
-import { seedForSkill } from '@/content/exercises/index.ts';
+import { generatorById, generators, seedForSkill } from '@/content/exercises/index.ts';
+import { availableChapters, chapterById, practiceForSkill, skillById } from '@/content/index.ts';
 import { nextDifficulty } from '@/engine/assessment/adaptive.ts';
 import { isDue } from '@/engine/assessment/mastery.ts';
 import { randomSeed } from '@/engine/generation/random.ts';
@@ -21,7 +22,8 @@ import { OutcomeIcon } from './OutcomeIcon.tsx';
 
 export function PracticePage({ generatorId, query }: { generatorId?: string; query: URLSearchParams }) {
   useActiveTime('practice');
-  if (!generatorId) return <PracticeHome />;
+  const chapter = query.get('chapter');
+  if (!generatorId) return <PracticeHome key={chapter} initialChapter={availableChapters.some((c) => c.id === chapter) ? chapter : null} />;
   const generator = generatorById.get(generatorId);
   if (!generator) {
     return (
@@ -36,7 +38,8 @@ export function PracticePage({ generatorId, query }: { generatorId?: string; que
   return <PracticeSession key={generator.id} generator={generator} query={query} />;
 }
 
-function PracticeHome() {
+function PracticeHome({ initialChapter }: { initialChapter: string | null }) {
+  const [chapter, setChapter] = useState(initialChapter);
   const attempts = useLiveQuery(() => Promise.all(generators.map(async (g) => {
     const recent = await db.attempts.where('[generator+at]').between([g.id, 0], [g.id, Infinity]).reverse().limit(20).toArray();
     return [g.id, recent] as const;
@@ -51,6 +54,7 @@ function PracticeHome() {
       <p className="mt-2 max-w-[74ch] text-ink-muted">
         Vælg et niveau, eller tryk på Start for at lade sværhedsgraden følge dine resultater.
       </p>
+      <ExamLink />
       {due.length > 0 && (
         <section className="mt-6" aria-labelledby="due-h">
           <h2 id="due-h" className="section-title">Klar til repetition</h2>
@@ -67,10 +71,18 @@ function PracticeHome() {
         </section>
       )}
 
-      <section className="mt-8" aria-labelledby="types-h">
-        <h2 id="types-h" className="section-title">Opgavetyper</h2>
-        <ul className="mt-3 divide-y divide-line border-y border-line">
-          {generators.map((g) => {
+      <div className="mt-6">
+        <ChapterFilter chapters={availableChapters} value={chapter} onChange={setChapter} />
+      </div>
+
+      {availableChapters.filter((c) => chapter === null || c.id === chapter).map((c) => (
+        <section key={c.id} className="mt-8" aria-labelledby={`types-${c.id}`}>
+          <h2 id={`types-${c.id}`} className="section-title">
+            <span className="me-2 text-ink-faint tabular-nums">{c.number}</span>{c.title}
+            {c.review && <span className="ms-2.5 text-sm font-normal text-ink-faint">Repetition</span>}
+          </h2>
+          <ul className="mt-3 divide-y divide-line border-y border-line">
+          {generators.filter((g) => g.topic === c.id).map((g) => {
             const recent = attempts?.get(g.id) ?? [];
             const good = recent.filter((a) => a.quality === 1).length;
             return (
@@ -99,39 +111,34 @@ function PracticeHome() {
               </li>
             );
           })}
-        </ul>
-      </section>
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }
 
-function ShareExercise({ exercise }: { exercise: ExerciseKey }) {
-  const [status, setStatus] = useState<'idle' | 'copied' | 'manual'>('idle');
-  const hash = href(`/practice/${exercise.generator}`, { d: exercise.difficulty, seed: exercise.seed, mode: 'fixed' });
-  const url = new URL(hash, location.href).href;
-  const copy = async (): Promise<void> => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setStatus('copied');
-    } catch {
-      setStatus('manual');
-    }
-  };
+/** The way to the mock exams on a narrow screen, where the navigation has no room for them. */
+function ExamLink() {
+  const open = useLiveQuery(() => db.exams.filter((exam) => exam.markedAt === null).first().then((exam) => exam?.startedAt ?? null), []);
+  return (
+    <a href={open ? `#/exam/session/${open}` : '#/exam'} className="group mt-5 flex max-w-[44rem] items-center gap-3 rounded-lg border border-line px-4 py-3 text-sm hover:border-tangent">
+      <Icon name="exam" className="shrink-0 text-tangent" />
+      <span className="min-w-0 flex-1">
+        <span className="font-medium">{ui.nav.exam}</span>
+        <span className="block text-ink-muted">{open ? 'Du har en prøve i gang.' : 'Regn et helt sæt på tid, og få det rettet.'}</span>
+      </span>
+      <span className="inline-flex shrink-0 items-center gap-1.5 text-tangent">{open ? 'Fortsæt' : 'Vælg prøve'} <Icon name="arrow" size={16} /></span>
+    </a>
+  );
+}
 
+function ShareExercise({ exercise }: { exercise: ExerciseKey }) {
   return (
     <section className="mt-6 text-sm">
       <h2 className="font-medium">Del opgaven</h2>
-      <p className="mt-1 text-sm text-ink-muted">Linket åbner den samme opgave på niveau {exercise.difficulty}.</p>
-      <Button icon={status === 'copied' ? 'check' : 'link'} className="mt-3" onClick={() => void copy()}>
-        {status === 'copied' ? 'Link kopieret' : 'Kopiér link'}
-      </Button>
-      <span className="sr-only" role="status" aria-label="Deling">{status === 'copied' && 'Link kopieret'}</span>
-      {status === 'manual' && (
-        <label className="mt-3 block text-sm text-ink-muted">
-          Kopiér linket fra feltet
-          <input readOnly value={url} onFocus={(event) => event.target.select()} className="mt-1 w-full rounded-md border border-line-strong bg-sunken p-2 text-ink" />
-        </label>
-      )}
+      <p className="mt-1 mb-3 text-sm text-ink-muted">Linket åbner den samme opgave på niveau {exercise.difficulty}.</p>
+      <CopyLink hash={href(`/practice/${exercise.generator}`, { d: exercise.difficulty, seed: exercise.seed, mode: 'fixed' })} />
     </section>
   );
 }
@@ -235,9 +242,9 @@ function PracticeSession({ generator, query }: { generator: ExerciseGenerator; q
 
       <aside className="w-full shrink-0 border-t border-line pt-6 xl:w-72 xl:border-s xl:border-t-0 xl:ps-6 xl:pt-0" aria-label="Opgaveoversigt">
         <section>
-          <h2 className="text-sm font-medium">Opgavetyper</h2>
+          <h2 className="text-sm font-medium">{chapterById.get(generator.topic)?.title ?? 'Opgavetyper'}</h2>
           <ul className="mt-2 flex flex-col gap-0.5">
-            {generators.map((g) => (
+            {generators.filter((g) => g.topic === generator.topic).map((g) => (
               <li key={g.id}>
                 <a
                   href={`#/practice/${g.id}`}
@@ -249,6 +256,9 @@ function PracticeSession({ generator, query }: { generator: ExerciseGenerator; q
               </li>
             ))}
           </ul>
+          <a href="#/practice" className="mt-1 inline-flex min-h-9 items-center gap-1.5 px-3 text-sm text-ink-muted hover:text-tangent">
+            Alle opgavetyper <Icon name="arrow" size={15} />
+          </a>
         </section>
 
         <section className="mt-6">
