@@ -78,6 +78,7 @@ Open [localhost:5173](http://localhost:5173/) and choose **Udforsk** to try the 
 | `pnpm test:e2e` | Run browser tests with one worker. |
 | `pnpm build` | Typecheck and build the static site in `dist/`. |
 | `pnpm preview` | Serve the production build locally. |
+| `pnpm worktree <path> -b <branch>` | Make a second checkout with packages and warm caches. |
 
 For browser tests, run `pnpm exec playwright install chromium` once or set `PW_CHROMIUM_PATH` to an existing Chromium executable. Playwright reuses a running development server. Set `E2E_BASE_URL` if it uses a different address.
 
