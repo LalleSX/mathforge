@@ -72,7 +72,7 @@ Open [localhost:5173](http://localhost:5173/) and choose **Udforsk** to try the 
 | Command | Purpose |
 | --- | --- |
 | `pnpm typecheck` | Check TypeScript without writing build files. |
-| `pnpm lint` | Run ESLint with zero warnings allowed. |
+| `pnpm lint` | Run ESLint with zero warnings allowed. Only files changed since the last run are linted again. |
 | `pnpm test src/engine/validation/answer.test.ts` | Run the answer checker tests. |
 | `pnpm test` | Run the unit tests with up to two workers. |
 | `pnpm test:e2e` | Run browser tests with one worker. |
