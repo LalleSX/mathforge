@@ -113,7 +113,7 @@ If IndexedDB is unavailable the shell warns the learner. Lessons, graphing and a
 - Functions are compiled once per edit (`compile`) and evaluated many times. Derivatives are symbolic, never finite differences, except where the difference quotient is the point of the lesson.
 - Lesson sections count as read after six uninterrupted seconds in the visible reading area. An IntersectionObserver tracks sections and the dashboard resumes the last one read.
 - The formula collection is the largest page. It opens with one chapter and adds the others in the background, the browser skips the layout of entries that are off screen (`.skip-offscreen`), and a derivation is typeset when it is opened.
-- Vitest runs at most two threads. Playwright runs one worker and reuses the dev server.
+- Vitest runs at most two threads. Playwright runs one worker against a production build.
 
 ## Design system
 

@@ -79,7 +79,7 @@ Open [localhost:5173](http://localhost:5173/) and choose **Udforsk** to try the 
 | `pnpm build` | Typecheck and build the static site in `dist/`. |
 | `pnpm preview` | Serve the production build locally. |
 
-For browser tests, run `pnpm exec playwright install chromium` once or set `PW_CHROMIUM_PATH` to an existing Chromium executable. Playwright reuses a running development server. Set `E2E_BASE_URL` if it uses a different address.
+For browser tests, run `pnpm exec playwright install chromium` once or set `PW_CHROMIUM_PATH` to an existing Chromium executable. Playwright builds the site and serves it on port 4173. Set `E2E_BASE_URL` to test a running server instead. Add `--trace on` to record a trace of a failing test.
 
 Deploy the contents of `dist/` to a static host. Relative assets and hash routing support subdirectories without server rewrites.
 
