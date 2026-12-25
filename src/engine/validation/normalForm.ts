@@ -27,6 +27,7 @@ import {
   factorInteger,
   floor,
   isInteger,
+  isOne,
   isNegative,
   isZero,
   mul as rmul,
@@ -80,11 +81,33 @@ interface Form {
 const atomKey = (atom: string): string => (atom.includes(':') ? `[${atom}]` : atom);
 const monoKey = (m: Monomial): string => m.map(([a, e]) => (e.n === 1n && e.d === 1n ? atomKey(a) : `${atomKey(a)}^${ratToString(e)}`)).join('·');
 
+/** Leave out factors with exponent 0. The monomial itself when there are none, which is nearly always. */
+const withoutZeros = (m: Monomial): Monomial => (m.some(([, e]) => isZero(e)) ? m.filter(([, e]) => !isZero(e)) : m);
+
+/** Both lists are sorted, so one pass merges them. This is the innermost loop of every proof. */
 function monoMul(a: Monomial, b: Monomial): Monomial {
-  const map = new Map<string, Rational>();
-  for (const [k, e] of a) map.set(k, e);
-  for (const [k, e] of b) map.set(k, radd(map.get(k) ?? ZERO, e));
-  return [...map.entries()].filter(([, e]) => !isZero(e)).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0));
+  if (b.length === 0) return withoutZeros(a);
+  if (a.length === 0) return withoutZeros(b);
+  const out: Array<readonly [string, Rational]> = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length || j < b.length) {
+    const x = a[i];
+    const y = b[j];
+    if (x && y && x[0] === y[0]) {
+      const e = radd(x[1], y[1]);
+      if (!isZero(e)) out.push([x[0], e]);
+      i++;
+      j++;
+    } else if (x && (!y || x[0] < y[0])) {
+      if (!isZero(x[1])) out.push(x);
+      i++;
+    } else if (y) {
+      if (!isZero(y[1])) out.push(y);
+      j++;
+    }
+  }
+  return out;
 }
 
 const monoPow = (a: Monomial, r: Rational): Monomial => (isZero(r) ? [] : a.map(([k, e]) => [k, rmul(e, r)] as const));
@@ -117,8 +140,21 @@ function polyScale(a: Poly, c: Rational, m: Monomial = []): Poly {
 
 const polyNeg = (a: Poly): Poly => polyScale(a, rat(-1));
 
+const hasZeroExponent = (a: Poly): boolean => {
+  for (const t of a.values()) if (t.mono.some(([, e]) => isZero(e))) return true;
+  return false;
+};
+
+/** Most denominators are 1, and multiplying by 1 needs no new polynomial. */
+function isOnePoly(a: Poly): boolean {
+  const t = singleTerm(a);
+  return t !== null && t.mono.length === 0 && isOne(t.coeff);
+}
+
 function polyMul(a: Poly, b: Poly): Poly {
   if (a.size * b.size > MAX_TERMS * 4) throw new NormalizationError('Polynomial product too large', 'limit');
+  if (isOnePoly(a) && !hasZeroExponent(b)) return normalizeRadicals(b);
+  if (isOnePoly(b) && !hasZeroExponent(a)) return normalizeRadicals(a);
   const out = new Map<string, Term>();
   for (const s of a.values()) for (const t of b.values()) addTerm(out, monoMul(s.mono, t.mono), rmul(s.coeff, t.coeff));
   if (out.size > MAX_TERMS) throw new NormalizationError('Polynomial too large', 'limit');
@@ -169,7 +205,7 @@ function content(a: Poly): Rational {
 
 // ---------- Radicals of primes: canonical exponent in [0, 1) ----------
 
-function normalizeRadicals(p: Map<string, Term>): Map<string, Term> {
+function normalizeRadicals(p: Poly): Poly {
   let changed = false;
   for (const t of p.values()) if (t.mono.some(([k, e]) => k.startsWith('#') && (isNegative(e) || compare(e, ONE) >= 0))) changed = true;
   if (!changed) return p;
@@ -210,7 +246,7 @@ function absorbMonomialDen(f: Form): Form {
 }
 
 function formAdd(a: Form, b: Form): Form {
-  if (polyKey(a.den) === polyKey(b.den)) return formOf(polyAdd(a.num, b.num), a.den);
+  if (a.den === b.den || polyKey(a.den) === polyKey(b.den)) return formOf(polyAdd(a.num, b.num), a.den);
   return formOf(polyAdd(polyMul(a.num, b.den), polyMul(b.num, a.den)), polyMul(a.den, b.den));
 }
 
