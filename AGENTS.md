@@ -11,6 +11,7 @@ This project is developed on a modest machine. Keep it cheap:
 - Start at most **one** dev server. Vite refuses a second one for the same project, and `pnpm test:e2e` reuses the running one (set `E2E_BASE_URL` if it is not on port 5173). Stop servers you started when you are done.
 - Do not add file watchers, background daemons, Docker, a backend or native dependencies.
 - If `tsc` reports errors that do not match the code, delete `node_modules/.cache/tsbuildinfo`.
+- To work in a second checkout, run `pnpm worktree <path> -b <branch>`. A checkout without the caches needs over a minute for its first typecheck and lint. Choose a path on the same disk as this one, not in `/tmp`, which can be held in memory. Remove it with `git worktree remove <path>` when you are done.
 
 ## Correctness rules that must not be relaxed
 
