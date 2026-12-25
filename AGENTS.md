@@ -26,6 +26,13 @@ This project is developed on a modest machine. Keep it cheap:
 - No fake data, placeholder lessons or buttons without a function. Planned chapters stay `status: 'planned'` with no lessons.
 - After changing content, run `pnpm test src/content`. It renders every LaTeX string with KaTeX.
 
+## Shell commands
+
+Nobody can answer a prompt while you work. A command that asks a question waits until its time limit, or skips the work without an error.
+
+- `cp` and `mv` may be aliases that ask before they overwrite. Write `command cp -f` and `command mv -f`.
+- Give a long script its own limit, such as `timeout 60`, so that one that hangs costs a minute.
+
 ## Verifying UI changes
 
 Check visible changes in a real browser at 390 px and ≥1280 px wide, in both themes. With no interactive browser available, Playwright's Chromium can take screenshots against the dev server. Interactions with MathLive need human-like typing: focus the field first, and type with a small delay.
