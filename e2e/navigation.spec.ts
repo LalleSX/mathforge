@@ -44,7 +44,7 @@ test('skip link, palette scrolling and malformed routes preserve keyboard naviga
 });
 
 test('formula deep links override a stale filter and bookmarks persist', async ({ page }) => {
-  test.slow(); // The trace records the whole collection after every step.
+  test.slow(); // With `--trace on`, the trace records the whole collection after every step.
   await page.goto('#/formulas');
   const search = page.getByRole('textbox', { name: 'Søg i formler' });
   await search.fill('ingenresultater');

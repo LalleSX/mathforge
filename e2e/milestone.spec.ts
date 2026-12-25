@@ -60,6 +60,8 @@ test('lesson: the tangent point moves with the keyboard', async ({ page }) => {
 
 test('command palette jumps to the chain rule', async ({ page }) => {
   await page.goto('#/');
+  // The shortcuts work once the app has started, which is later than the page load.
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.keyboard.press('Control+k');
   const input = page.getByRole('combobox');
   await expect(input).toBeFocused();

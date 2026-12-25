@@ -8,7 +8,7 @@ This project is developed on a modest machine. Keep it cheap:
 
 - Run **targeted** tests (`pnpm test <file>`), not the full suite after every edit. Vitest is capped at 2 workers and Playwright at 1. Do not raise these limits.
 - Do not run `pnpm build` repeatedly. `pnpm typecheck` catches type errors. Build only to check bundling or before finishing.
-- Start at most **one** dev server. Vite refuses a second one for the same project, and `pnpm test:e2e` reuses the running one (set `E2E_BASE_URL` if it is not on port 5173). Stop servers you started when you are done.
+- Start at most **one** dev server. Vite refuses a second one for the same project. `pnpm test:e2e` needs none: it builds the site and serves it on port 4173 (set `E2E_BASE_URL` to test a running server instead). Stop servers you started when you are done.
 - Do not add file watchers, background daemons, Docker, a backend or native dependencies.
 - If `tsc` reports errors that do not match the code, delete `node_modules/.cache/tsbuildinfo`.
 
